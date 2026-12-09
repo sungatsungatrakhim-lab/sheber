@@ -1,0 +1,531 @@
+"use client";
+
+// Внутренние экраны профиля
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Crown,
+  Eye,
+  FileText,
+  Fingerprint,
+  Globe,
+  HelpCircle,
+  Inbox,
+  Info,
+  KeyRound,
+  Lock,
+  Mail,
+  MapPin,
+  MessageCircle,
+  MonitorSmartphone,
+  MoreHorizontal,
+  Phone,
+  Plus,
+  Shield,
+  ShieldCheck,
+  Upload,
+  User,
+} from "lucide-react";
+import { AppShell, Page } from "@/components/AppShell";
+import { Avatar, BackHeader, Button, Card, Field, ListRow, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
+import { OrderCard, ServiceCard, usePriceText } from "@/components/Cards";
+import { LanguagePicker } from "@/components/LanguagePicker";
+import { useI18n, type DictKey } from "@/lib/i18n";
+import { canPostServices, useStore } from "@/lib/store";
+import { findSub } from "@/data/catalog";
+import { orders, services } from "@/data/mock";
+
+function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
+  return (
+    <AppShell header={false}>
+      <BackHeader title={title} fallback={fallback} />
+      <Page className="max-w-2xl space-y-4 pt-4">{children}</Page>
+    </AppShell>
+  );
+}
+
+// ——— Личные данные ———
+export function PersonalPage() {
+  const { t } = useI18n();
+  const { profile, role } = useStore();
+  const roleLabel = role === "master" ? t("prof.master") : role === "company" ? t("prof.company") : t("prof.user");
+  return (
+    <Shell title={t("prof.personal")}>
+      <div className="flex flex-col items-center py-2 text-center">
+        <Avatar name={profile.name} size={88} company={role === "company"} />
+        <div className="mt-3 text-xl font-bold">{profile.name}</div>
+        <div className="text-muted">{roleLabel}</div>
+      </div>
+      <Card className="divide-y divide-line overflow-hidden">
+        <ListRow icon={<Phone size={20} />} title={t("prof.phone")} sub={profile.phone} right={<Check size={18} className="text-brand" />} />
+        <ListRow icon={<Mail size={20} />} title="E-mail" sub="—" />
+        <ListRow icon={<Calendar size={20} />} title={t("auth.birth")} sub="15.07.1998" />
+        <ListRow icon={<MapPin size={20} />} title={t("prof.city")} sub={t("common.city")} />
+      </Card>
+      <Button href="/profile/edit" className="w-full">
+        {t("prof.change")}
+      </Button>
+    </Shell>
+  );
+}
+
+// ——— Редактирование профиля ———
+export function EditPage() {
+  const { t } = useI18n();
+  const { profile, setName } = useStore();
+  const [name, setNameValue] = useState(profile.name);
+  const [saved, setSaved] = useState(false);
+  return (
+    <Shell title={t("prof.edit")}>
+      <div className="flex justify-center py-2">
+        <Avatar name={name || "?"} size={88} />
+      </div>
+      <Field label={t("auth.name")}>
+        <input className={inputCls} value={name} onChange={(e) => setNameValue(e.target.value)} />
+      </Field>
+      <Field label={t("prof.surname")}>
+        <input className={inputCls} placeholder="—" />
+      </Field>
+      <Field label={t("prof.city")}>
+        <input className={inputCls} value={t("common.city")} readOnly />
+      </Field>
+      <Field label={t("prof.about")}>
+        <textarea className={`${inputCls} h-28 resize-none py-3`} placeholder={t("prof.aboutPh")} />
+      </Field>
+      <Button
+        className="w-full"
+        onClick={() => {
+          if (name.trim()) setName(name.trim());
+          setSaved(true);
+        }}
+      >
+        {saved ? <Check size={20} /> : null} {t("common.save")}
+      </Button>
+    </Shell>
+  );
+}
+
+// ——— Мои услуги ———
+export function MyServicesPage() {
+  const { t, tr } = useI18n();
+  const { role } = useStore();
+  const price = usePriceText();
+  const [tab, setTab] = useState<"active" | "moderation" | "archive">("active");
+  const mine = role === "company" ? services.filter((s) => s.ownerId === "stroypro" || s.ownerId === "bk") : services.filter((s) => s.ownerId === "azamat");
+  const limit = role === "company" ? 6 : 3;
+  const list = tab === "active" ? mine : [];
+
+  if (!canPostServices(role))
+    return (
+      <Shell title={t("prof.myServices")}>
+        <div className="rounded-3xl bg-brand-50 p-6 text-center">
+          <p className="font-semibold">{t("create.needSubscription")}</p>
+          <Button href="/subscription" className="mt-4">
+            {t("prof.buy")}
+          </Button>
+        </div>
+      </Shell>
+    );
+
+  return (
+    <Shell title={t("prof.myServices")}>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "active", label: t("common.active"), count: mine.length },
+          { value: "moderation", label: t("prof.onModeration"), count: 0 },
+          { value: "archive", label: t("prof.archive"), count: 0 },
+        ]}
+      />
+      <Button href="/create/service" variant="outline" className="w-full" disabled={mine.length >= limit}>
+        <Plus size={20} /> {t("prof.addService")} ({mine.length}/{limit})
+      </Button>
+      <div className="space-y-2">
+        {list.map((s) => {
+          const icon = findSub(s.subId)?.category.icon ?? "wrench";
+          return (
+            <Card key={s.id} className="flex items-center gap-3 p-2.5">
+              <PhotoPlaceholder icon={icon} className="h-16 w-16 shrink-0 rounded-xl" />
+              <Link href={`/services/${s.id}`} className="min-w-0 flex-1">
+                <div className="truncate font-bold">{tr(s.title)}</div>
+                <div className="text-sm font-semibold text-brand-dark">{price(s.priceFrom, s.priceTo, s.negotiable)}</div>
+                <div className="flex gap-3 text-xs text-muted">
+                  <span className="flex items-center gap-1">
+                    <Eye size={13} /> 1 240
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <MessageCircle size={13} /> 24
+                  </span>
+                </div>
+              </Link>
+              <button aria-label="…" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
+                <MoreHorizontal size={20} />
+              </button>
+            </Card>
+          );
+        })}
+        {list.length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>}
+      </div>
+    </Shell>
+  );
+}
+
+// ——— Мои заказы ———
+export function MyOrdersPage() {
+  const { t, tr } = useI18n();
+  const price = usePriceText();
+  const [tab, setTab] = useState<"active" | "done">("active");
+  const mine = orders.filter((o) => o.customerId === "dima");
+  return (
+    <Shell title={t("prof.myOrders")}>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "active", label: t("common.active"), count: mine.length },
+          { value: "done", label: t("prof.completed") },
+        ]}
+      />
+      <Button href="/create/order" variant="outline" className="w-full">
+        <Plus size={20} /> {t("prof.addOrder")} ({mine.length}/3)
+      </Button>
+      {tab === "active" ? (
+        <div className="space-y-2">
+          {mine.map((o) => (
+            <Link key={o.id} href={`/orders/${o.id}`} className="block">
+              <Card className="flex items-center gap-3 p-4 hover:border-brand-200">
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold">{tr(o.title)}</div>
+                  <div className="text-sm text-muted">
+                    {t("common.city")}, {tr(o.district)}
+                  </div>
+                  <div className="text-sm">
+                    {t("common.budget")}: <b>{price(o.budgetFrom, o.budgetTo, o.negotiable)}</b>
+                  </div>
+                </div>
+                <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-dark">
+                  {o.responses.length > 0 ? `${t("prof.responses")}: ${o.responses.length}` : t("prof.waiting")}
+                </span>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>
+      )}
+    </Shell>
+  );
+}
+
+// ——— Избранное ———
+export function FavoritesPage() {
+  const { t } = useI18n();
+  const { favorites } = useStore();
+  const [tab, setTab] = useState<"services" | "orders">("services");
+  const favServices = services.filter((s) => favorites.includes(s.id));
+  const favOrders = orders.filter((o) => favorites.includes(o.id));
+  return (
+    <Shell title={t("prof.favorites")}>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "services", label: t("cat.services"), count: favServices.length },
+          { value: "orders", label: t("cat.orders"), count: favOrders.length },
+        ]}
+      />
+      <div className="space-y-3">
+        {tab === "services" ? favServices.map((s) => <ServiceCard key={s.id} service={s} />) : favOrders.map((o) => <OrderCard key={o.id} order={o} />)}
+        {(tab === "services" ? favServices : favOrders).length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>}
+      </div>
+    </Shell>
+  );
+}
+
+// ——— Подписка и тарифы ———
+export function SubscriptionManagePage() {
+  const { t } = useI18n();
+  const { role, setRole } = useStore();
+  const [auto, setAuto] = useState(false);
+  const current = role === "company" ? "company" : "master";
+  return (
+    <Shell title={t("prof.subscription")}>
+      <p className="text-sm font-semibold text-muted">{t("prof.selectedTariff")}</p>
+      <Card className="flex items-center gap-3 p-4">
+        <Crown size={30} className="text-amber-500" />
+        <div className="flex-1">
+          <div className="font-bold">{current === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
+          <div className="text-sm text-muted">{t("prof.tariffActive")}</div>
+        </div>
+        <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("common.active")}</span>
+      </Card>
+      <Card className="flex items-center justify-between gap-3 p-4">
+        <div>
+          <div className="font-bold">{t("prof.autoRenew")}</div>
+          <div className="text-sm text-muted">{t("prof.autoRenewSub")}</div>
+        </div>
+        <Toggle checked={auto} onChange={setAuto} label={t("prof.autoRenew")} />
+      </Card>
+      <p className="text-sm font-semibold text-muted">{t("prof.availableTariffs")}</p>
+      {(
+        [
+          ["master", t("sub.master"), "2 000 ₸", t("sub.m1")],
+          ["company", t("sub.company"), "4 000 ₸", t("sub.c1")],
+        ] as const
+      ).map(([id, name, price, sub]) => (
+        <button key={id} onClick={() => setRole(id)} className={`flex w-full items-center gap-3 rounded-3xl border-2 bg-white p-4 text-left ${current === id ? "border-brand" : "border-line"}`}>
+          {id === "master" ? <User size={24} className="text-brand" /> : <Building2 size={24} className="text-brand" />}
+          <div className="flex-1">
+            <div className="font-bold">
+              {name} · {price} {t("sub.perMonth")}
+            </div>
+            <div className="text-sm text-muted">{sub}</div>
+          </div>
+          <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${current === id ? "border-brand" : "border-gray-300"}`}>
+            {current === id && <span className="h-3 w-3 rounded-full bg-brand" />}
+          </span>
+        </button>
+      ))}
+      <p className="flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+        <Info size={16} className="mt-0.5 shrink-0" /> {t("sub.paySoon")}
+      </p>
+      <Button className="w-full">{t("prof.extend")}</Button>
+    </Shell>
+  );
+}
+
+// ——— Статистика ———
+export function StatsPage() {
+  const { t } = useI18n();
+  const bars = [32, 45, 38, 60, 52, 70, 66, 80, 74, 90, 84, 100];
+  return (
+    <Shell title={t("prof.stats")}>
+      <p className="text-sm font-semibold text-muted">{t("prof.last30")}</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {(
+          [
+            ["3 420", t("prof.views"), "+12%"],
+            ["312", t("prof.responses"), "+8%"],
+            ["24", t("prof.orders"), "+20%"],
+            ["86", t("prof.favAdded"), "+5%"],
+          ] as const
+        ).map(([n, label, d]) => (
+          <Card key={label} className="p-4">
+            <div className="text-2xl font-extrabold">{n}</div>
+            <div className="text-sm text-muted">{label}</div>
+            <div className="text-xs font-bold text-brand">{d}</div>
+          </Card>
+        ))}
+      </div>
+      <Card className="p-4">
+        <div className="mb-4 font-bold">{t("prof.viewsChart")}</div>
+        <div className="flex h-40 items-end gap-2" aria-hidden="true">
+          {bars.map((h, i) => (
+            <div key={i} className="flex-1 rounded-t-lg bg-brand" style={{ height: `${h}%`, opacity: 0.45 + (i / bars.length) * 0.55 }} />
+          ))}
+        </div>
+      </Card>
+    </Shell>
+  );
+}
+
+// ——— Документы компании ———
+export function DocumentsPage() {
+  const { t } = useI18n();
+  const docs = [
+    ["Свидетельство о регистрации ТОО", "PDF · 2.4 МБ"],
+    ["БИН", "PDF · 1.1 МБ"],
+    ["Устав компании", "PDF · 3.8 МБ"],
+  ];
+  return (
+    <Shell title={t("prof.documents")}>
+      <Card className="flex items-center gap-3 bg-brand-50 p-4">
+        <ShieldCheck size={32} className="text-brand" />
+        <div>
+          <div className="font-bold">{t("prof.companyVerified")}</div>
+          <div className="text-sm text-muted">{t("prof.companyVerifiedSub")}</div>
+        </div>
+      </Card>
+      <p className="text-sm font-semibold text-muted">{t("prof.uploadedDocs")}</p>
+      <Card className="divide-y divide-line overflow-hidden">
+        {docs.map(([name, meta]) => (
+          <ListRow key={name} icon={<FileText size={20} />} title={name} sub={meta} right={<CheckCircle2 size={20} className="text-brand" />} />
+        ))}
+      </Card>
+      <Button variant="outline" className="w-full">
+        <Upload size={20} /> {t("prof.uploadDoc")}
+      </Button>
+      <p className="flex items-center gap-2 text-sm text-muted">
+        <Lock size={15} /> {t("prof.docsPrivate")}
+      </p>
+    </Shell>
+  );
+}
+
+// ——— Настройки уведомлений ———
+export function NotificationSettingsPage() {
+  const { t } = useI18n();
+  const keys: DictKey[] = ["n.newResponse", "n.serviceRequest", "n.orderStatus", "n.messages", "n.reviews", "n.subscription", "n.newOrdersCat", "n.support", "n.promo"];
+  const [on, setOn] = useState<Record<string, boolean>>(Object.fromEntries(keys.map((k) => [k, k !== "n.promo"])));
+  const [channels, setChannels] = useState({ inApp: true, push: true, email: false });
+  return (
+    <Shell title={t("prof.notifications")}>
+      <p className="text-sm font-semibold text-muted">{t("n.channels")}</p>
+      <Card className="divide-y divide-line overflow-hidden">
+        {(
+          [
+            ["inApp", t("n.inApp")],
+            ["push", t("n.push")],
+            ["email", t("n.email")],
+          ] as const
+        ).map(([k, label]) => (
+          <ListRow key={k} title={label} right={<Toggle checked={channels[k]} onChange={(v) => setChannels({ ...channels, [k]: v })} label={label} />} />
+        ))}
+        <ListRow title="WhatsApp" sub={t("common.soon")} right={<Toggle checked={false} onChange={() => {}} label="WhatsApp" />} />
+      </Card>
+      <p className="text-sm font-semibold text-muted">{t("prof.notifWhat")}</p>
+      <Card className="divide-y divide-line overflow-hidden">
+        {keys.map((k) => (
+          <ListRow key={k} title={t(k)} right={<Toggle checked={on[k]} onChange={(v) => setOn({ ...on, [k]: v })} label={t(k)} />} />
+        ))}
+      </Card>
+    </Shell>
+  );
+}
+
+// ——— Поддержка ———
+export function SupportPage() {
+  const { t } = useI18n();
+  return (
+    <Shell title={t("prof.support")}>
+      <Card className="divide-y divide-line overflow-hidden">
+        <ListRow icon={<LifeBuoyIcon />} title={t("prof.supportNew")} sub={t("prof.supportNewSub")} href="/chats" />
+        <ListRow icon={<Inbox size={20} />} title={t("prof.supportMy")} sub={t("prof.supportMySub")} href="/profile/support" />
+        <ListRow icon={<HelpCircle size={20} />} title={t("prof.faq")} sub={t("prof.faqSub")} href="/profile/support" />
+      </Card>
+    </Shell>
+  );
+}
+
+function LifeBuoyIcon() {
+  return <MessageCircle size={20} />;
+}
+
+// ——— Настройки ———
+export function SettingsPage() {
+  const { t, lang } = useI18n();
+  return (
+    <Shell title={t("prof.settings")}>
+      <Card className="divide-y divide-line overflow-hidden">
+        <ListRow icon={<User size={20} />} title={t("prof.account")} sub={t("prof.accountSub")} href="/profile/personal" />
+        <ListRow icon={<Shield size={20} />} title={t("prof.security")} sub={t("prof.securitySub")} href="/profile/security" />
+        <ListRow icon={<Lock size={20} />} title={t("prof.privacy")} sub={t("prof.privacySub")} href="/profile/privacy" />
+        <ListRow icon={<MessageCircle size={20} />} title={t("prof.notifications")} sub={t("prof.notifSub")} href="/profile/notifications" />
+        <ListRow icon={<Globe size={20} />} title={t("prof.language")} sub={lang === "ru" ? "Русский" : "Қазақ тілі"} href="/profile/language" />
+        <ListRow icon={<Info size={20} />} title={t("prof.aboutApp")} sub={t("prof.aboutAppSub")} href="/legal/offer" />
+      </Card>
+      <p className="text-center text-xs text-muted">{t("prof.version")}</p>
+    </Shell>
+  );
+}
+
+// ——— Безопасность ———
+export function SecurityPage() {
+  const { t } = useI18n();
+  const [pin, setPin] = useState(true);
+  const [bio, setBio] = useState(false);
+  return (
+    <Shell title={t("prof.security")} fallback="/profile/settings">
+      <Card className="divide-y divide-line overflow-hidden">
+        <ListRow icon={<KeyRound size={20} />} title={t("prof.changePassword")} href="/profile/security" />
+        <ListRow icon={<Lock size={20} />} title={t("prof.pin")} sub={t("prof.pinSub")} right={<Toggle checked={pin} onChange={setPin} label={t("prof.pin")} />} />
+        <ListRow icon={<Fingerprint size={20} />} title={t("prof.biometry")} sub={t("prof.biometrySub")} right={<Toggle checked={bio} onChange={setBio} label={t("prof.biometry")} />} />
+        <ListRow icon={<MonitorSmartphone size={20} />} title={t("prof.sessions")} sub={t("prof.sessionsSub")} href="/profile/security" />
+      </Card>
+    </Shell>
+  );
+}
+
+// ——— Приватность ———
+export function PrivacyPage() {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(true);
+  const [show, setShow] = useState({ phone: true, whatsapp: true, photo: true, city: true, about: true, portfolio: true });
+  const [limitIncoming, setLimitIncoming] = useState(false);
+  const fields: [keyof typeof show, DictKey][] = [
+    ["phone", "prof.phone"],
+    ["whatsapp", "prof.whatsapp"],
+    ["photo", "prof.photo"],
+    ["city", "prof.city"],
+    ["about", "prof.about"],
+    ["portfolio", "prof.portfolio"],
+  ];
+  return (
+    <Shell title={t("prof.privacy")} fallback="/profile/settings">
+      <p className="text-sm font-semibold text-muted">{t("prof.visibility")}</p>
+      <Card className="divide-y divide-line overflow-hidden">
+        {(
+          [
+            [true, t("prof.open"), t("prof.openSub")],
+            [false, t("prof.closed"), t("prof.closedSub")],
+          ] as const
+        ).map(([value, title, sub]) => (
+          <button key={title} onClick={() => setOpen(value)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-brand-50/60">
+            <span className="flex-1">
+              <span className="block font-semibold">{title}</span>
+              <span className="text-sm text-muted">{sub}</span>
+            </span>
+            <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${open === value ? "border-brand" : "border-gray-300"}`}>
+              {open === value && <span className="h-3 w-3 rounded-full bg-brand" />}
+            </span>
+          </button>
+        ))}
+      </Card>
+      <p className="text-sm font-semibold text-muted">{t("prof.showInProfile")}</p>
+      <Card className="divide-y divide-line overflow-hidden">
+        {fields.map(([k, label]) => (
+          <ListRow key={k} title={t(label).replace(" (необязательно)", "").replace(" (міндетті емес)", "")} right={<Toggle checked={show[k]} onChange={(v) => setShow({ ...show, [k]: v })} label={t(label)} />} />
+        ))}
+      </Card>
+      <Card className="overflow-hidden">
+        <ListRow title={t("prof.limitIncoming")} right={<Toggle checked={limitIncoming} onChange={setLimitIncoming} label={t("prof.limitIncoming")} />} />
+      </Card>
+    </Shell>
+  );
+}
+
+// ——— Язык ———
+export function LanguageSettingsPage() {
+  const { t } = useI18n();
+  return (
+    <Shell title={t("prof.language")} fallback="/profile/settings">
+      <LanguagePicker />
+    </Shell>
+  );
+}
+
+// ——— Уведомления (колокольчик) ———
+export function NotificationsFeedPage() {
+  const { t, tr } = useI18n();
+  const items = [
+    { icon: MessageCircle, text: { ru: "Азамат К. ответил вам в чате", kk: "Азамат К. сізге чатта жауап берді" }, time: "10:24", href: "/chats/c1" },
+    { icon: User, text: { ru: "3 новых отклика на заказ «Ремонт ванной комнаты»", kk: "«Жуынатын бөлмені жөндеу» тапсырысына 3 жаңа жауап" }, time: "09:10", href: "/orders/o3/responses" },
+    { icon: Crown, text: { ru: "Подписка «Мастер» активна до 21 января", kk: "«Шебер» жазылымы 21 қаңтарға дейін белсенді" }, time: { ru: "Вчера", kk: "Кеше" }, href: "/profile/subscription" },
+    { icon: CheckCircle2, text: { ru: "Объявление прошло модерацию и опубликовано", kk: "Жарнама модерациядан өтіп, жарияланды" }, time: { ru: "Вчера", kk: "Кеше" }, href: "/profile/services" },
+  ];
+  return (
+    <Shell title={t("n.title")} fallback="/">
+      <Card className="divide-y divide-line overflow-hidden">
+        {items.map(({ icon: Icon, text, time, href }, i) => (
+          <ListRow key={i} icon={<Icon size={20} />} title={tr(text)} sub={typeof time === "string" ? time : tr(time)} href={href} />
+        ))}
+      </Card>
+    </Shell>
+  );
+}

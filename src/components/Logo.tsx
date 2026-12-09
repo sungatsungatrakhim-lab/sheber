@@ -1,0 +1,21 @@
+// Логотип «Шебер»: домик с гаечным ключом и молотком (как в утверждённом дизайне)
+
+export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+      <path d="M6 22 24 7l18 15" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11 19v20a2 2 0 0 0 2 2h22a2 2 0 0 0 2-2V19" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m17 35 13-13M29.5 18.5a3.5 3.5 0 1 0 4.9 4.9l-2.1-.7-2.1-2.1-.7-2.1Z" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m31 35-13-13m-1.5-1.5 3-3 3 3-3 3-3-3Z" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function Logo({ className = "" }: { className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-brand ${className}`}>
+      <LogoMark size={30} />
+      <span className="text-xl font-extrabold tracking-tight text-ink">Шебер</span>
+    </span>
+  );
+}

@@ -1,0 +1,308 @@
+"use client";
+
+// Общие маленькие компоненты интерфейса: кнопки, шапка «назад», аватар, рейтинг, строки меню и т.д.
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Crown, Heart, Star, BadgeCheck, Image as ImageIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { CategoryIcon } from "./CategoryIcon";
+import { useStore } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
+
+type BtnVariant = "primary" | "outline" | "ghost" | "danger" | "soft";
+
+const btnBase =
+  "inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none";
+const btnVariants: Record<BtnVariant, string> = {
+  primary: "bg-brand text-white hover:bg-brand-dark shadow-sm shadow-brand/20",
+  outline: "border-2 border-brand text-brand bg-white hover:bg-brand-50",
+  ghost: "text-ink bg-white border border-line hover:bg-brand-50",
+  danger: "bg-danger text-white hover:opacity-90",
+  soft: "bg-brand-50 text-brand-dark hover:bg-brand-100",
+};
+
+export function Button({
+  children,
+  href,
+  onClick,
+  variant = "primary",
+  className = "",
+  type = "button",
+  disabled,
+  size = "lg",
+}: {
+  children: ReactNode;
+  href?: string;
+  onClick?: () => void;
+  variant?: BtnVariant;
+  className?: string;
+  type?: "button" | "submit";
+  disabled?: boolean;
+  size?: "lg" | "md" | "sm";
+}) {
+  const sizes = { lg: "h-13 px-5 text-base", md: "h-11 px-4 text-sm", sm: "h-9 px-3 text-sm rounded-xl" };
+  const cls = `${btnBase} ${btnVariants[variant]} ${sizes[size]} ${className}`;
+  if (href)
+    return (
+      <Link href={href} className={cls}>
+        {children}
+      </Link>
+    );
+  return (
+    <button type={type} onClick={onClick} className={cls} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+
+// Шапка внутренних экранов: кнопка «назад», заголовок, действия справа
+export function BackHeader({ title, right, fallback = "/" }: { title?: string; right?: ReactNode; fallback?: string }) {
+  const router = useRouter();
+  const { t } = useI18n();
+  return (
+    <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-line">
+      <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3">
+        <button
+          aria-label={t("common.back")}
+          onClick={() => (window.history.length > 1 ? router.back() : router.push(fallback))}
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-50"
+        >
+          <ChevronLeft size={24} />
+        </button>
+        <h1 className="flex-1 truncate text-lg font-bold">{title}</h1>
+        <div className="flex items-center gap-1">{right}</div>
+      </div>
+    </header>
+  );
+}
+
+export function Avatar({ name, size = 40, company = false }: { name: string; size?: number; company?: boolean }) {
+  const letter = name.replace(/[«»"]/g, "").trim()[0] ?? "?";
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center font-bold ${company ? "rounded-xl bg-brand text-white" : "rounded-full bg-brand-100 text-brand-dark"}`}
+      style={{ width: size, height: size, fontSize: size * 0.4 }}
+      aria-hidden="true"
+    >
+      {letter}
+    </div>
+  );
+}
+
+export function Rating({ rating, reviews, small = false }: { rating?: number; reviews?: number; small?: boolean }) {
+  const { t } = useI18n();
+  if (!rating) return null;
+  return (
+    <span className={`inline-flex items-center gap-1 ${small ? "text-xs" : "text-sm"} text-muted`}>
+      <Star size={small ? 13 : 15} className="fill-amber-400 text-amber-400" aria-hidden="true" />
+      <span className="font-semibold text-ink">{rating.toFixed(1)}</span>
+      {reviews !== undefined && <span>({small ? reviews : `${reviews} ${t("common.reviews")}`})</span>}
+    </span>
+  );
+}
+
+export function Verified() {
+  return <BadgeCheck size={15} className="shrink-0 fill-brand text-white" aria-label="✓" />;
+}
+
+export function TopBadge() {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+      <Crown size={12} aria-hidden="true" /> {t("common.top")}
+    </span>
+  );
+}
+
+export function NewBadge({ urgent }: { urgent?: boolean }) {
+  const { t } = useI18n();
+  return urgent ? (
+    <span className="rounded-lg bg-red-50 px-2 py-0.5 text-xs font-bold text-danger">⚡ {t("common.urgent")}</span>
+  ) : (
+    <span className="rounded-lg bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-dark">{t("common.newRequest")}</span>
+  );
+}
+
+// Заглушка вместо фото объявления — иконка категории на зелёном фоне
+export function PhotoPlaceholder({
+  icon,
+  photos,
+  className = "",
+  big = false,
+}: {
+  icon: string;
+  photos?: number;
+  className?: string;
+  big?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div
+      className={`relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-brand-100 via-brand-50 to-white text-brand ${className}`}
+    >
+      <CategoryIcon name={icon} size={big ? 72 : 36} className="opacity-80" />
+      {photos ? (
+        <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-0.5 text-xs font-semibold text-white">
+          <ImageIcon size={12} aria-hidden="true" /> {photos} {t("common.photo")}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function FavButton({ id, className = "" }: { id: string; className?: string }) {
+  const { isFavorite, toggleFavorite } = useStore();
+  const { t } = useI18n();
+  const on = isFavorite(id);
+  return (
+    <button
+      aria-label={t("prof.favorites")}
+      aria-pressed={on}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFavorite(id);
+      }}
+      className={`flex h-9 w-9 items-center justify-center rounded-full bg-white/90 hover:bg-white ${className}`}
+    >
+      <Heart size={19} className={on ? "fill-danger text-danger" : "text-ink"} />
+    </button>
+  );
+}
+
+export function SectionTitle({ icon, title, sub, href }: { icon?: ReactNode; title: string; sub?: string; href?: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="flex items-start gap-2">
+        {icon && <span className="mt-0.5 text-brand">{icon}</span>}
+        <div>
+          <h2 className="text-base font-bold leading-tight">{title}</h2>
+          {sub && <p className="text-xs text-muted">{sub}</p>}
+        </div>
+      </div>
+      {href && (
+        <Link href={href} className="shrink-0 text-sm font-semibold text-brand hover:underline">
+          {t("common.seeAll")} →
+        </Link>
+      )}
+    </div>
+  );
+}
+
+// Строка меню в профиле/настройках
+export function ListRow({
+  icon,
+  title,
+  sub,
+  href,
+  onClick,
+  right,
+  danger = false,
+}: {
+  icon?: ReactNode;
+  title: string;
+  sub?: string;
+  href?: string;
+  onClick?: () => void;
+  right?: ReactNode;
+  danger?: boolean;
+}) {
+  const inner = (
+    <>
+      {icon && (
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${danger ? "bg-red-50 text-danger" : "bg-brand-50 text-brand"}`}>
+          {icon}
+        </span>
+      )}
+      <span className="min-w-0 flex-1 text-left">
+        <span className={`block font-semibold ${danger ? "text-danger" : ""}`}>{title}</span>
+        {sub && <span className="block truncate text-sm text-muted">{sub}</span>}
+      </span>
+      {right ?? ((href || onClick) && !danger ? <ChevronRight size={20} className="shrink-0 text-muted" /> : null)}
+    </>
+  );
+  const cls = "flex w-full items-center gap-3 px-4 py-3 min-h-14 hover:bg-brand-50/60 transition";
+  if (href)
+    return (
+      <Link href={href} className={cls}>
+        {inner}
+      </Link>
+    );
+  if (onClick)
+    return (
+      <button onClick={onClick} className={cls}>
+        {inner}
+      </button>
+    );
+  return <div className={cls}>{inner}</div>;
+}
+
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`rounded-3xl border border-line bg-white ${className}`}>{children}</div>;
+}
+
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${checked ? "bg-brand" : "bg-gray-300"}`}
+    >
+      <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-6" : "left-1"}`} />
+    </button>
+  );
+}
+
+// Переключатель вкладок (Услуги / Заказы и т.п.)
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; count?: number }[];
+}) {
+  return (
+    <div className="flex gap-1 rounded-2xl bg-brand-50 p-1" role="tablist">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="tab"
+          aria-selected={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition ${
+            value === o.value ? "bg-brand text-white shadow" : "text-brand-dark hover:bg-brand-100"
+          }`}
+        >
+          {o.label}
+          {o.count !== undefined && (
+            <span className={`rounded-full px-1.5 text-xs ${value === o.value ? "bg-white/25" : "bg-white"}`}>{o.count}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const inputCls =
+  "h-12 w-full rounded-2xl border border-line bg-white px-4 text-base outline-none transition placeholder:text-gray-400 focus:border-brand focus:ring-4 focus:ring-brand/15";
+
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
+      {children}
+      {hint && <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+export function DemoNote() {
+  const { t } = useI18n();
+  return <p className="py-6 text-center text-xs text-muted">{t("common.demoNote")}</p>;
+}

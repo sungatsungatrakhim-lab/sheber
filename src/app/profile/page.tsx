@@ -1,0 +1,203 @@
+"use client";
+
+// Профиль: 3 варианта (пользователь, мастер, компания) + экран для гостя
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BarChart3,
+  Bell,
+  Briefcase,
+  ChevronRight,
+  ClipboardList,
+  Crown,
+  FileText,
+  Hammer,
+  Heart,
+  LifeBuoy,
+  LogOut,
+  Settings,
+  User,
+} from "lucide-react";
+import Link from "next/link";
+import { AppShell, Page } from "@/components/AppShell";
+import { Avatar, Button, Card, DemoNote, ListRow, Rating, Verified } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
+import { useStore, type Role } from "@/lib/store";
+
+export default function ProfilePage() {
+  const { t } = useI18n();
+  const { role, setRole, profile } = useStore();
+  const router = useRouter();
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
+  if (role === "guest")
+    return (
+      <AppShell>
+        <Page className="max-w-md pt-10 text-center">
+          <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-brand">
+            <User size={40} />
+          </span>
+          <h1 className="mt-4 text-2xl font-extrabold">{t("prof.guestTitle")}</h1>
+          <p className="mt-2 text-muted">{t("prof.guestSub")}</p>
+          <div className="mt-6 space-y-3">
+            <Button href="/login" className="w-full">
+              {t("common.login")}
+            </Button>
+            <Button href="/welcome" variant="outline" className="w-full">
+              {t("auth.createAccount")}
+            </Button>
+          </div>
+          <DemoRoleSwitch />
+        </Page>
+      </AppShell>
+    );
+
+  const isPro = role === "master" || role === "company";
+  const roleLabel = role === "user" ? t("prof.user") : role === "master" ? t("prof.master") : t("prof.company");
+
+  return (
+    <AppShell>
+      <Page className="max-w-2xl space-y-4 pt-4">
+        <h1 className="text-2xl font-extrabold">{t("prof.title")}</h1>
+
+        <Link href="/profile/personal" className="block">
+          <Card className="flex items-center gap-4 p-4 hover:border-brand-200">
+            <Avatar name={profile.name} size={64} company={role === "company"} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1 text-lg font-bold">
+                <span className="truncate">{profile.name}</span>
+                {isPro && <Verified />}
+              </div>
+              <div className="text-sm text-muted">{roleLabel}</div>
+              {role === "master" && <Rating rating={4.9} reviews={128} small />}
+              {role === "company" && <Rating rating={4.8} reviews={256} small />}
+            </div>
+            <ChevronRight className="text-muted" />
+          </Card>
+        </Link>
+
+        {role === "user" ? (
+          <div className="rounded-3xl bg-gradient-to-br from-brand-100 to-brand-50 p-5">
+            <div className="flex items-center gap-2 text-lg font-bold">
+              <Crown size={22} className="text-amber-500" /> {t("prof.becomeMaster")} <Hammer size={18} className="text-brand" />
+            </div>
+            <p className="mt-1 text-sm text-muted">{t("prof.becomeMasterSub")}</p>
+            <Button href="/subscription" size="md" className="mt-4 bg-amber-500 hover:bg-amber-600 shadow-none">
+              {t("prof.buy")} <ChevronRight size={18} />
+            </Button>
+          </div>
+        ) : (
+          <>
+            <Link href="/profile/subscription" className="block">
+              <Card className="flex items-center gap-3 p-4 hover:border-brand-200">
+                <Crown size={28} className="text-amber-500" />
+                <div className="flex-1">
+                  <div className="font-bold">{role === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
+                  <div className="text-sm text-muted">{t("prof.tariffActive")}</div>
+                </div>
+                <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("common.active")}</span>
+              </Card>
+            </Link>
+            <div className={`grid gap-3 ${role === "company" ? "grid-cols-4" : "grid-cols-3"}`}>
+              {(role === "company"
+                ? [
+                    ["6", t("prof.services")],
+                    ["48", t("prof.orders")],
+                    ["12 480", t("prof.views")],
+                    ["312", t("prof.responses")],
+                  ]
+                : [
+                    ["3", t("prof.services")],
+                    ["24", t("prof.orders")],
+                    ["3 420", t("prof.views")],
+                  ]
+              ).map(([n, label]) => (
+                <Card key={label} className="px-1 py-3 text-center">
+                  <div className={`whitespace-nowrap font-extrabold text-brand-dark ${role === "company" ? "text-base sm:text-xl" : "text-xl"}`}>{n}</div>
+                  <div className="text-xs text-muted">{label}</div>
+                </Card>
+              ))}
+            </div>
+          </>
+        )}
+
+        <Card className="divide-y divide-line overflow-hidden">
+          {role === "company" && <ListRow icon={<FileText size={20} />} title={t("prof.documents")} href="/profile/documents" />}
+          {isPro && <ListRow icon={<Briefcase size={20} />} title={t("prof.myServices")} href="/profile/services" />}
+          <ListRow icon={<ClipboardList size={20} />} title={t("prof.myOrders")} href="/profile/orders" />
+          <ListRow icon={<Heart size={20} />} title={t("prof.favorites")} href="/profile/favorites" />
+          {isPro && <ListRow icon={<Crown size={20} />} title={t("prof.subscription")} href="/profile/subscription" />}
+          {isPro && <ListRow icon={<BarChart3 size={20} />} title={t("prof.stats")} href="/profile/stats" />}
+          <ListRow icon={<Bell size={20} />} title={t("prof.notifications")} href="/profile/notifications" />
+          <ListRow icon={<LifeBuoy size={20} />} title={t("prof.support")} href="/profile/support" />
+          <ListRow icon={<Settings size={20} />} title={t("prof.settings")} href="/profile/settings" />
+        </Card>
+
+        <Card className="overflow-hidden">
+          <ListRow icon={<LogOut size={20} />} title={t("prof.logout")} onClick={() => setConfirmLogout(true)} danger />
+        </Card>
+
+        <DemoRoleSwitch />
+        <DemoNote />
+      </Page>
+
+      {confirmLogout && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 md:items-center" onClick={() => setConfirmLogout(false)}>
+          <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-3xl bg-white p-6 text-center" onClick={(e) => e.stopPropagation()}>
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-danger">
+              <LogOut size={26} />
+            </span>
+            <h2 className="mt-3 text-xl font-bold">{t("prof.logoutQ")}</h2>
+            <p className="mt-1 text-sm text-muted">{t("prof.logoutSub")}</p>
+            <div className="mt-5 space-y-2">
+              <Button
+                variant="danger"
+                className="w-full"
+                onClick={() => {
+                  setRole("guest");
+                  setConfirmLogout(false);
+                  router.push("/");
+                }}
+              >
+                {t("prof.logoutBtn")}
+              </Button>
+              <Button variant="ghost" className="w-full" onClick={() => setConfirmLogout(false)}>
+                {t("common.cancel")}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}
+
+// Переключатель роли — только для показа демо заказчику (уберём в рабочей версии)
+function DemoRoleSwitch() {
+  const { t, tr } = useI18n();
+  const { role, setRole } = useStore();
+  const roles: { value: Role; label: string }[] = [
+    { value: "guest", label: tr({ ru: "Гость", kk: "Қонақ" }) },
+    { value: "user", label: t("prof.user") },
+    { value: "master", label: t("prof.master") },
+    { value: "company", label: t("prof.company") },
+  ];
+  return (
+    <div className="mt-6 rounded-3xl border-2 border-dashed border-brand-200 p-4 text-left">
+      <p className="mb-2 text-sm font-semibold text-muted">{t("prof.demoRole")}:</p>
+      <div className="grid grid-cols-4 gap-1.5">
+        {roles.map((r) => (
+          <button
+            key={r.value}
+            onClick={() => setRole(r.value)}
+            aria-pressed={role === r.value}
+            className={`h-10 rounded-xl text-xs font-semibold ${role === r.value ? "bg-brand text-white" : "bg-brand-50 text-brand-dark"}`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
