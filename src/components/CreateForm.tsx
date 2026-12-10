@@ -30,7 +30,27 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-export function CreateForm({ mode }: { mode: "order" | "service" }) {
+export interface EditInitial {
+  id: string;
+  form: FormState;
+  photos: { path: string; url: string }[];
+}
+
+type FormState = {
+  title: string;
+  categoryId: string;
+  subId: string;
+  description: string;
+  priceFrom: string;
+  priceTo: string;
+  negotiable: boolean;
+  district: string;
+  when: OrderWhen;
+  format: ServiceFormat;
+};
+
+export function CreateForm({ mode, initial }: { mode: "order" | "service"; initial?: EditInitial }) {
+  const editing = !!initial;
   const { t, tr } = useI18n();
   const { role, myId } = useStore();
   const { reload } = useData();
@@ -38,8 +58,9 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
+  const [kept, setKept] = useState(initial?.photos ?? []); // уже загруженные фото (при редактировании)
   const fileInput = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<FormState>(initial?.form ?? {
     title: "",
     categoryId: "",
     subId: "",
@@ -59,7 +80,7 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
     if (!list) return;
     const ok = Array.from(list).filter((f) => f.size <= 20 * 1024 * 1024);
     if (ok.length < list.length) setError(t("create.photoTooBig"));
-    setFiles((prev) => [...prev, ...ok.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 10));
+    setFiles((prev) => [...prev, ...ok.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 10 - kept.length));
   };
 
   const submit = async (e: FormEvent) => {
@@ -94,15 +115,26 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
         negotiable: form.negotiable,
         district: form.district,
         district_kk: district?.kk ?? null,
-        photos: paths,
+        photos: [...kept.map((k) => k.path), ...paths],
       };
       const from = form.negotiable || !form.priceFrom ? null : Number(form.priceFrom);
       const to = form.negotiable || !form.priceTo ? null : Number(form.priceTo);
-      const { error: dbErr } =
+      const table = mode === "order" ? "orders" : "services";
+      const fields =
         mode === "order"
+          ? { budget_from: from, budget_to: to, urgency: form.when, deadline: t(`when.${form.when}` as DictKey) }
+          : { price_from: from, price_to: to, format: form.format };
+      const { error: dbErr } = initial
+        ? await supabase.from(table).update({ ...common, ...fields }).eq("id", initial.id)
+        : mode === "order"
           ? await supabase.from("orders").insert({ ...common, customer_id: myId, budget_from: from, budget_to: to, urgency: form.when, deadline: t(`when.${form.when}` as DictKey) })
           : await supabase.from("services").insert({ ...common, owner_id: myId, price_from: from, price_to: to, format: form.format });
       if (dbErr) throw dbErr;
+      // Удалённые при редактировании фото стираем из хранилища
+      if (initial) {
+        const removed = initial.photos.filter((p) => !kept.some((k) => k.path === p.path)).map((p) => p.path);
+        if (removed.length) await supabase.storage.from("photos").remove(removed);
+      }
       await reload();
       setSent(true);
     } catch (err) {
@@ -116,12 +148,15 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
   if (sent)
     return (
       <AppShell header={false}>
-        <BackHeader title={mode === "order" ? t("create.order") : t("create.service")} />
+        <BackHeader title={editing ? t("prof.editListing") : mode === "order" ? t("create.order") : t("create.service")} />
         <Page className="flex max-w-md flex-col items-center pt-16 text-center">
           <CircleCheck size={72} className="text-brand" />
-          <h1 className="mt-4 text-2xl font-extrabold">{t("create.sent")}</h1>
-          <p className="mt-2 text-muted">{t("create.sentSub")}</p>
-          <Button href="/" className="mt-8 w-full">
+          <h1 className="mt-4 text-2xl font-extrabold">{editing ? t("create.saved") : t("create.sent")}</h1>
+          <p className="mt-2 text-muted">{editing ? t("create.savedSub") : t("create.sentSub")}</p>
+          <Button href={mode === "order" ? "/profile/orders" : "/profile/services"} className="mt-8 w-full">
+            {mode === "order" ? t("prof.myOrders") : t("prof.myServices")}
+          </Button>
+          <Button href="/" variant="ghost" className="mt-2 w-full">
             {t("create.toHome")}
           </Button>
         </Page>
@@ -130,7 +165,7 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
 
   return (
     <AppShell header={false}>
-      <BackHeader title={mode === "order" ? t("create.order") : t("create.service")} />
+      <BackHeader title={editing ? t("prof.editListing") : mode === "order" ? t("create.order") : t("create.service")} />
       <Page className="max-w-2xl pt-4">
         {role === "guest" ? (
           <div className="rounded-3xl bg-brand-50 p-6 text-center">
@@ -147,7 +182,15 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
             </Button>
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-5" noValidate>
+          <form
+            onSubmit={submit}
+            // Enter на клавиатуре телефона не должен отправлять форму — только кнопка внизу
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault();
+            }}
+            className="space-y-5"
+            noValidate
+          >
             <Field label={t("create.title")}>
               <input
                 className={inputCls}
@@ -251,6 +294,20 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
             <div>
               <span className="mb-1.5 block text-sm font-semibold">{t("create.photos")}</span>
               <div className="flex flex-wrap gap-2">
+                {kept.map((k) => (
+                  <div key={k.path} className="relative h-20 w-20 rounded-2xl bg-brand-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={k.url} alt="" className="h-full w-full rounded-2xl object-cover" />
+                    <button
+                      type="button"
+                      aria-label="×"
+                      onClick={() => setKept(kept.filter((x) => x.path !== k.path))}
+                      className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
                 {files.map((f, i) => (
                   <div key={f.url} className="relative h-20 w-20 rounded-2xl bg-brand-100">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -266,7 +323,7 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
                   </div>
                 ))}
                 <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-                {files.length < 10 && (
+                {kept.length + files.length < 10 && (
                   <button
                     type="button"
                     onClick={() => fileInput.current?.click()}
@@ -293,7 +350,7 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
             )}
 
             <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? t("auth.loading") : t("create.publish")}
+              {busy ? t("auth.loading") : editing ? t("common.save") : t("create.publish")}
             </Button>
           </form>
         )}

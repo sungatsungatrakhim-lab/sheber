@@ -47,7 +47,7 @@ export default function ChatsPage() {
                   ["order", t("chat.orders"), chats.filter((c) => c.kind === "order").length],
                 ] as [Filter, string, number][]
               ).map(([v, label, n]) => (
-                <button
+                <button type="button"
                   key={v}
                   onClick={() => setFilter(v)}
                   aria-pressed={filter === v}

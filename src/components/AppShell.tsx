@@ -38,7 +38,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
             <Link href="/" aria-label="Шебер">
               <Logo />
             </Link>
-            <button className="ml-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm text-muted hover:bg-brand-50">
+            <button type="button" className="ml-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm text-muted hover:bg-brand-50">
               <MapPin size={15} className="text-brand" aria-hidden="true" />
               {t("common.city")}
               <ChevronDown size={14} aria-hidden="true" />

@@ -22,6 +22,7 @@ import {
   MapPin,
   MessageCircle,
   MonitorSmartphone,
+  Pencil,
   Trash2,
   Phone,
   Plus,
@@ -40,6 +41,7 @@ import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ConfirmDelete } from "@/components/ConfirmDialog";
 
 function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
   const { role, ready } = useStore();
@@ -140,11 +142,7 @@ export function MyServicesPage() {
   const moderation = mine.filter((s) => s.status !== "approved");
   const limit = role === "company" ? 6 : 3;
   const list = tab === "active" ? active : tab === "moderation" ? moderation : [];
-  const remove = async (id: string) => {
-    if (!confirm(t("prof.deleteQ"))) return;
-    await supabase.from("services").delete().eq("id", id);
-    reload();
-  };
+  const del = useDelete("services", reload);
 
   if (!canPostServices(role))
     return (
@@ -176,23 +174,57 @@ export function MyServicesPage() {
         {list.map((s) => {
           const icon = findSub(s.subId)?.category.icon ?? "wrench";
           return (
-            <Card key={s.id} className="flex items-center gap-3 p-2.5">
-              <PhotoPlaceholder icon={icon} src={s.photoUrls?.[0]} className="h-16 w-16 shrink-0 rounded-xl" />
-              <Link href={`/services/${s.id}`} className="min-w-0 flex-1">
-                <div className="truncate font-bold">{tr(s.title)}</div>
-                <div className="text-sm font-semibold text-brand-dark">{price(s.priceFrom, s.priceTo, s.negotiable)}</div>
-                {s.status !== "approved" && <StatusBadge status={s.status} />}
-                {s.status === "rejected" && s.rejectReason && <div className="mt-1 text-xs text-danger">{s.rejectReason}</div>}
+            <Card key={s.id} className="p-2.5">
+              <Link href={`/services/${s.id}`} className="flex items-center gap-3">
+                <PhotoPlaceholder icon={icon} src={s.photoUrls?.[0]} className="h-16 w-16 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-bold">{tr(s.title)}</div>
+                  <div className="text-sm font-semibold text-brand-dark">{price(s.priceFrom, s.priceTo, s.negotiable)}</div>
+                  {s.status !== "approved" && <StatusBadge status={s.status} />}
+                  {s.status === "rejected" && s.rejectReason && <div className="mt-1 text-xs text-danger">{s.rejectReason}</div>}
+                </div>
               </Link>
-              <button aria-label={t("prof.delete")} onClick={() => remove(s.id)} className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-red-50 hover:text-danger">
-                <Trash2 size={19} />
-              </button>
+              <ItemActions editHref={`/services/${s.id}/edit`} onDelete={() => del.ask(s.id, s.photoPaths)} />
             </Card>
           );
         })}
         {list.length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>}
       </div>
+      {del.dialog}
     </Shell>
+  );
+}
+
+// Удаление объявления с подтверждением; заодно стираем его фото из хранилища
+function useDelete(table: "services" | "orders", reload: () => Promise<void>) {
+  const [target, setTarget] = useState<{ id: string; photos: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const confirmDelete = async () => {
+    if (!target) return;
+    setBusy(true);
+    const { error } = await supabase.from(table).delete().eq("id", target.id);
+    if (!error && target.photos.length) await supabase.storage.from("photos").remove(target.photos);
+    await reload();
+    setBusy(false);
+    setTarget(null);
+  };
+  return {
+    ask: (id: string, photos?: string[]) => setTarget({ id, photos: photos ?? [] }),
+    dialog: <ConfirmDelete open={!!target} busy={busy} onCancel={() => setTarget(null)} onConfirm={confirmDelete} />,
+  };
+}
+
+function ItemActions({ editHref, onDelete }: { editHref: string; onDelete: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-2">
+      <Link href={editHref} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-brand-50 text-sm font-semibold text-brand-dark hover:bg-brand-100">
+        <Pencil size={16} /> {t("prof.editBtn")}
+      </Link>
+      <button type="button" onClick={onDelete} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-red-50 text-sm font-semibold text-danger hover:bg-red-100">
+        <Trash2 size={16} /> {t("prof.delete")}
+      </button>
+    </div>
   );
 }
 
@@ -202,7 +234,8 @@ export function MyOrdersPage() {
   const price = usePriceText();
   const [tab, setTab] = useState<"active" | "done">("active");
   const { myId } = useStore();
-  const { orders } = useData();
+  const { orders, reload } = useData();
+  const del = useDelete("orders", reload);
   const mine = orders.filter((o) => o.customerId === myId);
   return (
     <Shell title={t("prof.myOrders")}>
@@ -214,14 +247,15 @@ export function MyOrdersPage() {
           { value: "done", label: t("prof.completed") },
         ]}
       />
-      <Button href="/create/order" variant="outline" className="w-full">
+      <Button href="/create/order" variant="outline" className="w-full" disabled={mine.length >= 3}>
         <Plus size={20} /> {t("prof.addOrder")} ({mine.length}/3)
       </Button>
       {tab === "active" ? (
         <div className="space-y-2">
           {mine.map((o) => (
-            <Link key={o.id} href={`/orders/${o.id}`} className="block">
-              <Card className="flex items-center gap-3 p-4 hover:border-brand-200">
+            <Card key={o.id} className="p-2.5">
+            <Link href={`/orders/${o.id}`} className="block">
+              <div className="flex items-center gap-3 p-1.5">
                 <div className="min-w-0 flex-1">
                   <div className="font-bold">{tr(o.title)}</div>
                   {o.status !== "approved" && <StatusBadge status={o.status} />}
@@ -235,13 +269,17 @@ export function MyOrdersPage() {
                 <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-dark">
                   {o.responses.length > 0 ? `${t("prof.responses")}: ${o.responses.length}` : t("prof.waiting")}
                 </span>
-              </Card>
+              </div>
             </Link>
+            <ItemActions editHref={`/orders/${o.id}/edit`} onDelete={() => del.ask(o.id, o.photoPaths)} />
+            </Card>
           ))}
+          {mine.length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>}
         </div>
       ) : (
         <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>
       )}
+      {del.dialog}
     </Shell>
   );
 }
@@ -303,7 +341,7 @@ export function SubscriptionManagePage() {
           ["company", t("sub.company"), "4 000 ₸", t("sub.c1")],
         ] as const
       ).map(([id, name, price, sub]) => (
-        <button key={id} onClick={() => setRole(id)} className={`flex w-full items-center gap-3 rounded-3xl border-2 bg-white p-4 text-left ${current === id ? "border-brand" : "border-line"}`}>
+        <button type="button" key={id} onClick={() => setRole(id)} className={`flex w-full items-center gap-3 rounded-3xl border-2 bg-white p-4 text-left ${current === id ? "border-brand" : "border-line"}`}>
           {id === "master" ? <User size={24} className="text-brand" /> : <Building2 size={24} className="text-brand" />}
           <div className="flex-1">
             <div className="font-bold">
@@ -500,7 +538,7 @@ export function PrivacyPage() {
             [false, t("prof.closed"), t("prof.closedSub")],
           ] as const
         ).map(([value, title, sub]) => (
-          <button key={title} onClick={() => setOpen(value)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-brand-50/60">
+          <button type="button" key={title} onClick={() => setOpen(value)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-brand-50/60">
             <span className="flex-1">
               <span className="block font-semibold">{title}</span>
               <span className="text-sm text-muted">{sub}</span>

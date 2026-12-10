@@ -46,7 +46,7 @@ export default function SubscriptionPage() {
         {tariffs.map(({ id, icon: Icon, title, price, items }) => {
           const on = plan === id;
           return (
-            <button
+            <button type="button"
               key={id}
               onClick={() => setPlan(id)}
               aria-pressed={on}

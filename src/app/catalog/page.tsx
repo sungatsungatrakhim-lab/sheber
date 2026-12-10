@@ -191,7 +191,7 @@ function Catalog() {
               className={`${inputCls} pl-11`}
             />
           </label>
-          <button
+          <button type="button"
             onClick={() => setShowFilters(true)}
             className="relative flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-line bg-white px-4 font-semibold hover:bg-brand-50"
           >
@@ -210,7 +210,7 @@ function Catalog() {
           {categories.map((c) => {
             const on = cats.includes(c.id);
             return (
-              <button
+              <button type="button"
                 key={c.id}
                 onClick={() => toggleCat(c.id)}
                 aria-pressed={on}
@@ -244,7 +244,7 @@ function Catalog() {
           {cats.map((id) => {
             const c = categories.find((x) => x.id === id);
             return c ? (
-              <button key={id} onClick={() => toggleCat(id)} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 font-semibold text-brand-dark">
+              <button type="button" key={id} onClick={() => toggleCat(id)} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 font-semibold text-brand-dark">
                 {tr(c.name)} <X size={14} aria-label={t("common.reset")} />
               </button>
             ) : null;
@@ -308,7 +308,7 @@ function FilterSheet({
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold">{t("common.filters")}</h2>
-          <button onClick={onClose} aria-label="×" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
+          <button type="button" onClick={onClose} aria-label="×" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
             <X size={22} />
           </button>
         </div>
@@ -375,7 +375,7 @@ function FilterSheet({
               <span className="mb-1.5 block text-sm font-semibold">{t("cat.when")}</span>
               <div className="flex flex-wrap gap-2">
                 {whenOptions.map((w) => (
-                  <button
+                  <button type="button"
                     key={w}
                     onClick={() => setF({ ...f, when: f.when === w ? "" : w })}
                     aria-pressed={f.when === w}

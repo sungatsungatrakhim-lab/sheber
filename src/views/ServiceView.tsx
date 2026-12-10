@@ -49,7 +49,7 @@ export function ServiceView({ id }: { id: string }) {
         fallback="/catalog"
         right={
           <>
-            <button aria-label="Share" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
+            <button type="button" aria-label="Share" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
               <Share2 size={20} />
             </button>
             <FavButton id={service.id} />

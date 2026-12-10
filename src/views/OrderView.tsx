@@ -40,7 +40,7 @@ export function OrderView({ id }: { id: string }) {
         fallback="/catalog?tab=orders"
         right={
           <>
-            <button aria-label="Share" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
+            <button type="button" aria-label="Share" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
               <Share2 size={20} />
             </button>
             <FavButton id={order.id} />
@@ -119,7 +119,7 @@ export function OrderView({ id }: { id: string }) {
                     <Check size={20} className="shrink-0" /> {t("card.responded")}
                   </div>
                 ) : (
-                  <button
+                  <button type="button"
                     disabled={busy}
                     onClick={async () => {
                       setBusy(true);
@@ -175,7 +175,7 @@ export function ResponderRow({ personId, orderId }: { personId: string; orderId:
       {isChosen ? (
         <span className="rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-dark">{t("card.chosen")}</span>
       ) : (
-        <button
+        <button type="button"
           disabled={someoneChosen}
           onClick={() => choose(orderId, personId)}
           className="h-10 rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-40"

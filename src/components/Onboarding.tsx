@@ -15,7 +15,7 @@ export function OnbLayout({ children, step, back = true }: { children: ReactNode
       <div className="flex w-full max-w-md flex-col px-5 pb-8 pt-4 md:rounded-[2rem] md:border md:border-line md:bg-white md:shadow-xl">
         <div className="flex h-12 items-center">
           {back && (
-            <button
+            <button type="button"
               onClick={() => router.back()}
               aria-label={t("common.back")}
               className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-50"

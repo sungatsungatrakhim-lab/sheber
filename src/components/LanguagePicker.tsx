@@ -31,7 +31,7 @@ export function LanguagePicker() {
       {options.map((o) => {
         const on = lang === o.value;
         return (
-          <button
+          <button type="button"
             key={o.value}
             role="radio"
             aria-checked={on}

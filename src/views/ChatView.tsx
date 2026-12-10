@@ -46,7 +46,7 @@ export function ChatView({ id }: { id: string }) {
     <div className="flex h-dvh flex-col bg-page">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-3xl items-center gap-2 px-2">
-          <button onClick={() => router.back()} aria-label={t("common.back")} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-50">
+          <button type="button" onClick={() => router.back()} aria-label={t("common.back")} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-50">
             <ChevronLeft size={24} />
           </button>
           <Avatar name={person.name} size={40} company={person.type === "company"} />

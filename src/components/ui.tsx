@@ -43,7 +43,8 @@ export function Button({
 }) {
   const sizes = { lg: "h-13 px-5 text-base", md: "h-11 px-4 text-sm", sm: "h-9 px-3 text-sm rounded-xl" };
   const cls = `${btnBase} ${btnVariants[variant]} ${sizes[size]} ${className}`;
-  if (href)
+  // Неактивная ссылка показывается как неактивная кнопка (например, при достигнутом лимите)
+  if (href && !disabled)
     return (
       <Link href={href} className={cls}>
         {children}
@@ -63,7 +64,7 @@ export function BackHeader({ title, right, fallback = "/" }: { title?: string; r
   return (
     <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-line">
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-3">
-        <button
+        <button type="button"
           aria-label={t("common.back")}
           onClick={() => (window.history.length > 1 ? router.back() : router.push(fallback))}
           className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-50"
@@ -164,7 +165,7 @@ export function FavButton({ id, className = "" }: { id: string; className?: stri
   const router = useRouter();
   const on = isFavorite(id);
   return (
-    <button
+    <button type="button"
       aria-label={t("prof.favorites")}
       aria-pressed={on}
       onClick={(e) => {
@@ -241,7 +242,7 @@ export function ListRow({
     );
   if (onClick)
     return (
-      <button onClick={onClick} className={cls}>
+      <button type="button" onClick={onClick} className={cls}>
         {inner}
       </button>
     );
@@ -254,7 +255,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button
+    <button type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
@@ -279,7 +280,7 @@ export function Segmented<T extends string>({
   return (
     <div className="flex gap-1 rounded-2xl bg-brand-50 p-1" role="tablist">
       {options.map((o) => (
-        <button
+        <button type="button"
           key={o.value}
           role="tab"
           aria-selected={value === o.value}

@@ -27,7 +27,7 @@ export default function CategoriesPage() {
             const isOpen = open === c.id;
             return (
               <div key={c.id} className="overflow-hidden rounded-3xl border border-line bg-white">
-                <button
+                <button type="button"
                   onClick={() => setOpen(isOpen ? null : c.id)}
                   aria-expanded={isOpen}
                   className="flex w-full items-center gap-3 p-4 text-left hover:bg-brand-50/60"
