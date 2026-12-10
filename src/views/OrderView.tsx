@@ -12,21 +12,24 @@ import { usePriceText } from "@/components/Cards";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
-import { findPerson, orders } from "@/data/mock";
-
-// В демо «пользователь» — это Дима, у него свои заказы
-export const DEMO_USER_ID = "dima";
+import { useData } from "@/lib/data";
+import { LoadingPage } from "@/components/Loading";
+import { RejectNote, StatusBadge } from "@/components/StatusBadge";
+import { useState } from "react";
 
 export function OrderView({ id }: { id: string }) {
   const { t, tr } = useI18n();
-  const { role, responded, respond } = useStore();
+  const { role, responded, respond, myId } = useStore();
+  const { orders, findPerson, loading } = useData();
+  const [busy, setBusy] = useState(false);
   const price = usePriceText();
   const order = orders.find((o) => o.id === id);
+  if (loading) return <LoadingPage header={false} />;
   if (!order) notFound();
 
   const found = findSub(order.subId);
-  const customer = findPerson(order.customerId)!;
-  const isMine = role === "user" && order.customerId === DEMO_USER_ID;
+  const customer = findPerson(order.customerId) ?? { name: "—" };
+  const isMine = !!myId && order.customerId === myId;
   const isPro = canPostServices(role);
   const hasResponded = responded.includes(order.id);
 
@@ -46,7 +49,7 @@ export function OrderView({ id }: { id: string }) {
       />
       <Page className="pt-4 md:grid md:grid-cols-[1.1fr_1fr] md:gap-6">
         <div className="relative overflow-hidden rounded-3xl">
-          <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} big className="aspect-[4/3] w-full" />
+          <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={order.photoUrls?.[0]} big className="aspect-[4/3] w-full" />
           {order.photos > 0 && (
             <span className="absolute bottom-3 right-3 rounded-lg bg-black/55 px-2 py-0.5 text-sm font-semibold text-white">1/{order.photos}</span>
           )}
@@ -54,7 +57,10 @@ export function OrderView({ id }: { id: string }) {
 
         <div className="mt-4 space-y-4 md:mt-0">
           <div>
-            <NewBadge urgent={order.when === "urgent"} />
+            <div className="flex flex-wrap items-center gap-2">
+              <NewBadge urgent={order.when === "urgent"} />
+              {isMine && order.status !== "approved" && <StatusBadge status={order.status} />}
+            </div>
             <h1 className="mt-2 text-2xl font-extrabold leading-tight">{tr(order.title)}</h1>
           </div>
 
@@ -65,6 +71,8 @@ export function OrderView({ id }: { id: string }) {
             <Row icon={<Calendar size={18} />} label={t("card.deadline")} value={tr(order.deadline)} />
             <Row icon={<Clock size={18} />} label={t("cat.when")} value={t(`when.${order.when}` as DictKey)} />
           </Card>
+
+          {isMine && <RejectNote status={order.status} reason={order.rejectReason} />}
 
           <section>
             <h2 className="mb-1 font-bold">{t("card.description")}</h2>
@@ -112,7 +120,12 @@ export function OrderView({ id }: { id: string }) {
                   </div>
                 ) : (
                   <button
-                    onClick={() => respond(order.id)}
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      await respond(order.id);
+                      setBusy(false);
+                    }}
                     className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark"
                   >
                     <MessageCircle size={20} /> {t("card.respondOrder")}
@@ -147,6 +160,7 @@ function Row({ icon, label, value, strong }: { icon: React.ReactNode; label: str
 export function ResponderRow({ personId, orderId }: { personId: string; orderId: string }) {
   const { t } = useI18n();
   const { chosen, choose } = useStore();
+  const { findPerson } = useData();
   const p = findPerson(personId);
   if (!p) return null;
   const isChosen = chosen[orderId] === personId;

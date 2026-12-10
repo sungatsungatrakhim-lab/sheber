@@ -14,7 +14,8 @@ import { useStore } from "@/lib/store";
 
 export default function SubscriptionPage() {
   const { t } = useI18n();
-  const { setRole } = useStore();
+  const { setRole, role, ready } = useStore();
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const [plan, setPlan] = useState<"master" | "company">("master");
 
@@ -79,9 +80,15 @@ export default function SubscriptionPage() {
       <div className="mt-6 space-y-3">
         <Button
           className="w-full"
-          onClick={() => {
-            setRole(plan);
-            router.push("/");
+          disabled={busy}
+          onClick={async () => {
+            if (ready && role === "guest") {
+              router.push("/login");
+              return;
+            }
+            setBusy(true);
+            await setRole(plan);
+            router.push("/profile");
           }}
         >
           {t("sub.choose")}

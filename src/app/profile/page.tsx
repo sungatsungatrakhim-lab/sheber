@@ -21,15 +21,22 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, Button, Card, DemoNote, ListRow, Rating, Verified } from "@/components/ui";
+import { Avatar, Button, Card, ListRow, Rating, Verified } from "@/components/ui";
+import { useData } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
-import { useStore, type Role } from "@/lib/store";
+import { useStore } from "@/lib/store";
 
 export default function ProfilePage() {
   const { t } = useI18n();
-  const { role, setRole, profile } = useStore();
+  const { role, signOut, profile, myId, ready } = useStore();
+  const { findPerson, services, orders } = useData();
+  const me = myId ? findPerson(myId) : undefined;
+  const myServices = services.filter((s) => s.ownerId === myId).length;
+  const myOrders = orders.filter((o) => o.customerId === myId).length;
   const router = useRouter();
   const [confirmLogout, setConfirmLogout] = useState(false);
+
+  if (!ready) return <AppShell><Page className="pt-10 text-center text-muted">…</Page></AppShell>;
 
   if (role === "guest")
     return (
@@ -48,7 +55,6 @@ export default function ProfilePage() {
               {t("auth.createAccount")}
             </Button>
           </div>
-          <DemoRoleSwitch />
         </Page>
       </AppShell>
     );
@@ -67,11 +73,10 @@ export default function ProfilePage() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1 text-lg font-bold">
                 <span className="truncate">{profile.name}</span>
-                {isPro && <Verified />}
+                {isPro && me?.verified && <Verified />}
               </div>
               <div className="text-sm text-muted">{roleLabel}</div>
-              {role === "master" && <Rating rating={4.9} reviews={128} small />}
-              {role === "company" && <Rating rating={4.8} reviews={256} small />}
+              {isPro && me?.rating !== undefined && <Rating rating={me.rating} reviews={me.reviews} small />}
             </div>
             <ChevronRight className="text-muted" />
           </Card>
@@ -102,15 +107,15 @@ export default function ProfilePage() {
             <div className={`grid gap-3 ${role === "company" ? "grid-cols-4" : "grid-cols-3"}`}>
               {(role === "company"
                 ? [
-                    ["6", t("prof.services")],
-                    ["48", t("prof.orders")],
-                    ["12 480", t("prof.views")],
-                    ["312", t("prof.responses")],
+                    [String(myServices), t("prof.services")],
+                    [String(myOrders), t("prof.orders")],
+                    [String(me?.completed ?? 0), t("prof.done")],
+                    [String(me?.reviews ?? 0), t("prof.reviewsCount")],
                   ]
                 : [
-                    ["3", t("prof.services")],
-                    ["24", t("prof.orders")],
-                    ["3 420", t("prof.views")],
+                    [String(myServices), t("prof.services")],
+                    [String(myOrders), t("prof.orders")],
+                    [String(me?.completed ?? 0), t("prof.done")],
                   ]
               ).map(([n, label]) => (
                 <Card key={label} className="px-1 py-3 text-center">
@@ -138,8 +143,6 @@ export default function ProfilePage() {
           <ListRow icon={<LogOut size={20} />} title={t("prof.logout")} onClick={() => setConfirmLogout(true)} danger />
         </Card>
 
-        <DemoRoleSwitch />
-        <DemoNote />
       </Page>
 
       {confirmLogout && (
@@ -154,8 +157,8 @@ export default function ProfilePage() {
               <Button
                 variant="danger"
                 className="w-full"
-                onClick={() => {
-                  setRole("guest");
+                onClick={async () => {
+                  await signOut();
                   setConfirmLogout(false);
                   router.push("/");
                 }}
@@ -170,34 +173,5 @@ export default function ProfilePage() {
         </div>
       )}
     </AppShell>
-  );
-}
-
-// Переключатель роли — только для показа демо заказчику (уберём в рабочей версии)
-function DemoRoleSwitch() {
-  const { t, tr } = useI18n();
-  const { role, setRole } = useStore();
-  const roles: { value: Role; label: string }[] = [
-    { value: "guest", label: tr({ ru: "Гость", kk: "Қонақ" }) },
-    { value: "user", label: t("prof.user") },
-    { value: "master", label: t("prof.master") },
-    { value: "company", label: t("prof.company") },
-  ];
-  return (
-    <div className="mt-6 rounded-3xl border-2 border-dashed border-brand-200 p-4 text-left">
-      <p className="mb-2 text-sm font-semibold text-muted">{t("prof.demoRole")}:</p>
-      <div className="grid grid-cols-4 gap-1.5">
-        {roles.map((r) => (
-          <button
-            key={r.value}
-            onClick={() => setRole(r.value)}
-            aria-pressed={role === r.value}
-            className={`h-10 rounded-xl text-xs font-semibold ${role === r.value ? "bg-brand text-white" : "bg-brand-50 text-brand-dark"}`}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }

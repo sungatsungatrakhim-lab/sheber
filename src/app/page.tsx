@@ -12,12 +12,15 @@ import { DemoNote, SectionTitle } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { categories } from "@/data/catalog";
-import { orders, services } from "@/data/mock";
+import { isPublic, useData } from "@/lib/data";
 
 export default function HomePage() {
   const { t, tr } = useI18n();
   const { role, profile } = useStore();
   const isPro = role === "master" || role === "company";
+  const { services: allServices, orders: allOrders } = useData();
+  const services = allServices.filter(isPublic);
+  const orders = allOrders.filter(isPublic);
 
   const hero = {
     guest: { title: t("home.guestTitle"), sub: t("home.guestSub") },

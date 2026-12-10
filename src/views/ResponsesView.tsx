@@ -8,13 +8,16 @@ import { AppShell, Page } from "@/components/AppShell";
 import { BackHeader, Card } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
 import { useI18n } from "@/lib/i18n";
-import { orders } from "@/data/mock";
+import { useData } from "@/lib/data";
+import { LoadingPage } from "@/components/Loading";
 import { ResponderRow } from "./OrderView";
 
 export function ResponsesView({ id }: { id: string }) {
   const { t, tr } = useI18n();
   const price = usePriceText();
+  const { orders, loading } = useData();
   const order = orders.find((o) => o.id === id);
+  if (loading) return <LoadingPage header={false} />;
   if (!order) notFound();
 
   return (

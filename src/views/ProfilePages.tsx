@@ -10,7 +10,6 @@ import {
   Check,
   CheckCircle2,
   Crown,
-  Eye,
   FileText,
   Fingerprint,
   Globe,
@@ -23,7 +22,7 @@ import {
   MapPin,
   MessageCircle,
   MonitorSmartphone,
-  MoreHorizontal,
+  Trash2,
   Phone,
   Plus,
   Shield,
@@ -38,9 +37,26 @@ import { LanguagePicker } from "@/components/LanguagePicker";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
-import { orders, services } from "@/data/mock";
+import { useData } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
+import { StatusBadge } from "@/components/StatusBadge";
 
 function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
+  const { role, ready } = useStore();
+  const { t } = useI18n();
+  // Разделы профиля доступны только после входа
+  if (ready && role === "guest")
+    return (
+      <AppShell header={false}>
+        <BackHeader title={title} fallback={fallback} />
+        <Page className="max-w-md pt-10 text-center">
+          <p className="text-muted">{t("prof.guestSub")}</p>
+          <Button href="/login" className="mt-4 w-full">
+            {t("common.login")}
+          </Button>
+        </Page>
+      </AppShell>
+    );
   return (
     <AppShell header={false}>
       <BackHeader title={title} fallback={fallback} />
@@ -64,7 +80,7 @@ export function PersonalPage() {
       <Card className="divide-y divide-line overflow-hidden">
         <ListRow icon={<Phone size={20} />} title={t("prof.phone")} sub={profile.phone} right={<Check size={18} className="text-brand" />} />
         <ListRow icon={<Mail size={20} />} title="E-mail" sub="—" />
-        <ListRow icon={<Calendar size={20} />} title={t("auth.birth")} sub="15.07.1998" />
+        <ListRow icon={<Calendar size={20} />} title={t("auth.birth")} sub={profile.birth || "—"} />
         <ListRow icon={<MapPin size={20} />} title={t("prof.city")} sub={t("common.city")} />
       </Card>
       <Button href="/profile/edit" className="w-full">
@@ -77,8 +93,9 @@ export function PersonalPage() {
 // ——— Редактирование профиля ———
 export function EditPage() {
   const { t } = useI18n();
-  const { profile, setName } = useStore();
+  const { profile, setName, myId } = useStore();
   const [name, setNameValue] = useState(profile.name);
+  const [about, setAbout] = useState("");
   const [saved, setSaved] = useState(false);
   return (
     <Shell title={t("prof.edit")}>
@@ -95,12 +112,13 @@ export function EditPage() {
         <input className={inputCls} value={t("common.city")} readOnly />
       </Field>
       <Field label={t("prof.about")}>
-        <textarea className={`${inputCls} h-28 resize-none py-3`} placeholder={t("prof.aboutPh")} />
+        <textarea className={`${inputCls} h-28 resize-none py-3`} placeholder={t("prof.aboutPh")} value={about} onChange={(e) => setAbout(e.target.value)} />
       </Field>
       <Button
         className="w-full"
-        onClick={() => {
-          if (name.trim()) setName(name.trim());
+        onClick={async () => {
+          if (name.trim()) await setName(name.trim());
+          if (myId && about.trim()) await supabase.from("profiles").update({ about: about.trim() }).eq("id", myId);
           setSaved(true);
         }}
       >
@@ -113,12 +131,20 @@ export function EditPage() {
 // ——— Мои услуги ———
 export function MyServicesPage() {
   const { t, tr } = useI18n();
-  const { role } = useStore();
+  const { role, myId } = useStore();
+  const { services, reload } = useData();
   const price = usePriceText();
   const [tab, setTab] = useState<"active" | "moderation" | "archive">("active");
-  const mine = role === "company" ? services.filter((s) => s.ownerId === "stroypro" || s.ownerId === "bk") : services.filter((s) => s.ownerId === "azamat");
+  const mine = services.filter((s) => s.ownerId === myId);
+  const active = mine.filter((s) => s.status === "approved");
+  const moderation = mine.filter((s) => s.status !== "approved");
   const limit = role === "company" ? 6 : 3;
-  const list = tab === "active" ? mine : [];
+  const list = tab === "active" ? active : tab === "moderation" ? moderation : [];
+  const remove = async (id: string) => {
+    if (!confirm(t("prof.deleteQ"))) return;
+    await supabase.from("services").delete().eq("id", id);
+    reload();
+  };
 
   if (!canPostServices(role))
     return (
@@ -138,8 +164,8 @@ export function MyServicesPage() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: "active", label: t("common.active"), count: mine.length },
-          { value: "moderation", label: t("prof.onModeration"), count: 0 },
+          { value: "active", label: t("common.active"), count: active.length },
+          { value: "moderation", label: t("prof.onModeration"), count: moderation.length },
           { value: "archive", label: t("prof.archive"), count: 0 },
         ]}
       />
@@ -151,21 +177,15 @@ export function MyServicesPage() {
           const icon = findSub(s.subId)?.category.icon ?? "wrench";
           return (
             <Card key={s.id} className="flex items-center gap-3 p-2.5">
-              <PhotoPlaceholder icon={icon} className="h-16 w-16 shrink-0 rounded-xl" />
+              <PhotoPlaceholder icon={icon} src={s.photoUrls?.[0]} className="h-16 w-16 shrink-0 rounded-xl" />
               <Link href={`/services/${s.id}`} className="min-w-0 flex-1">
                 <div className="truncate font-bold">{tr(s.title)}</div>
                 <div className="text-sm font-semibold text-brand-dark">{price(s.priceFrom, s.priceTo, s.negotiable)}</div>
-                <div className="flex gap-3 text-xs text-muted">
-                  <span className="flex items-center gap-1">
-                    <Eye size={13} /> 1 240
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <MessageCircle size={13} /> 24
-                  </span>
-                </div>
+                {s.status !== "approved" && <StatusBadge status={s.status} />}
+                {s.status === "rejected" && s.rejectReason && <div className="mt-1 text-xs text-danger">{s.rejectReason}</div>}
               </Link>
-              <button aria-label="…" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
-                <MoreHorizontal size={20} />
+              <button aria-label={t("prof.delete")} onClick={() => remove(s.id)} className="flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-red-50 hover:text-danger">
+                <Trash2 size={19} />
               </button>
             </Card>
           );
@@ -181,7 +201,9 @@ export function MyOrdersPage() {
   const { t, tr } = useI18n();
   const price = usePriceText();
   const [tab, setTab] = useState<"active" | "done">("active");
-  const mine = orders.filter((o) => o.customerId === "dima");
+  const { myId } = useStore();
+  const { orders } = useData();
+  const mine = orders.filter((o) => o.customerId === myId);
   return (
     <Shell title={t("prof.myOrders")}>
       <Segmented
@@ -202,6 +224,7 @@ export function MyOrdersPage() {
               <Card className="flex items-center gap-3 p-4 hover:border-brand-200">
                 <div className="min-w-0 flex-1">
                   <div className="font-bold">{tr(o.title)}</div>
+                  {o.status !== "approved" && <StatusBadge status={o.status} />}
                   <div className="text-sm text-muted">
                     {t("common.city")}, {tr(o.district)}
                   </div>
@@ -227,6 +250,7 @@ export function MyOrdersPage() {
 export function FavoritesPage() {
   const { t } = useI18n();
   const { favorites } = useStore();
+  const { services, orders } = useData();
   const [tab, setTab] = useState<"services" | "orders">("services");
   const favServices = services.filter((s) => favorites.includes(s.id));
   const favOrders = orders.filter((o) => favorites.includes(o.id));

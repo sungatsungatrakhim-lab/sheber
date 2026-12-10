@@ -11,16 +11,32 @@ import { usePriceText } from "@/components/Cards";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
-import { chats, findPerson, reviews, services } from "@/data/mock";
+import { chats, type Person } from "@/data/mock";
+import { useData } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
+import { LoadingPage } from "@/components/Loading";
+import { RejectNote, StatusBadge } from "@/components/StatusBadge";
+import { useState } from "react";
 
 export function ServiceView({ id }: { id: string }) {
   const { t, tr } = useI18n();
-  const { role } = useStore();
+  const { role, myId } = useStore();
+  const { services, findPerson, reviews, loading } = useData();
+  const [photoIdx, setPhotoIdx] = useState(0);
   const price = usePriceText();
   const service = services.find((s) => s.id === id);
+  if (loading) return <LoadingPage header={false} />;
   if (!service) notFound();
 
-  const owner = findPerson(service.ownerId)!;
+  const owner: Person = findPerson(service.ownerId) ?? { id: "", name: "—", type: "master", completed: 0 };
+  const isMine = !!myId && service.ownerId === myId;
+  const urls = service.photoUrls ?? [];
+
+  // Номер мастера запрашиваем только при нажатии «Позвонить» и только для вошедших
+  const call = async () => {
+    const { data } = await supabase.rpc("contact_phone", { p_id: owner.id });
+    if (data) window.location.assign(`tel:+${String(data).replace(/\D/g, "")}`);
+  };
   const found = findSub(service.subId);
   const ownerReviews = reviews.filter((r) => r.targetId === owner.id);
   const chat = chats.find((c) => c.refId === service.id);
@@ -43,15 +59,17 @@ export function ServiceView({ id }: { id: string }) {
       <Page className="pt-4 md:grid md:grid-cols-[1.1fr_1fr] md:gap-6">
         <div>
           <div className="relative overflow-hidden rounded-3xl">
-            <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} big className="aspect-[4/3] w-full" />
+            <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={urls[photoIdx]} big className="aspect-[4/3] w-full" />
             <span className="absolute bottom-3 right-3 rounded-lg bg-black/55 px-2 py-0.5 text-sm font-semibold text-white">
-              1/{Math.max(service.photos, 1)}
+              {Math.min(photoIdx + 1, Math.max(service.photos, 1))}/{Math.max(service.photos, 1)}
             </span>
           </div>
           {service.photos > 1 && (
             <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
-              {Array.from({ length: Math.min(service.photos, 6) }).map((_, i) => (
-                <PhotoPlaceholder key={i} icon={found?.category.icon ?? "wrench"} className={`h-16 w-20 shrink-0 rounded-xl ${i === 0 ? "ring-2 ring-brand" : ""}`} />
+              {Array.from({ length: urls.length || Math.min(service.photos, 6) }).map((_, i) => (
+                <button key={i} type="button" onClick={() => setPhotoIdx(i)} className="shrink-0" aria-label={`${i + 1}`}>
+                  <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={urls[i]} className={`h-16 w-20 rounded-xl ${i === photoIdx ? "ring-2 ring-brand" : ""}`} />
+                </button>
               ))}
             </div>
           )}
@@ -59,9 +77,14 @@ export function ServiceView({ id }: { id: string }) {
 
         <div className="mt-4 space-y-4 md:mt-0">
           <div>
-            {service.top && <TopBadge />}
+            <div className="flex flex-wrap items-center gap-2">
+              {service.top && <TopBadge />}
+              {isMine && service.status !== "approved" && <StatusBadge status={service.status} />}
+            </div>
             <h1 className="mt-2 text-2xl font-extrabold leading-tight">{tr(service.title)}</h1>
           </div>
+
+          {isMine && <RejectNote status={service.status} reason={service.rejectReason} />}
 
           <Card className="space-y-3 p-4">
             <Row icon={<Tag size={18} />} label={t("card.price")} value={price(service.priceFrom, service.priceTo, service.negotiable)} strong />
@@ -134,12 +157,15 @@ export function ServiceView({ id }: { id: string }) {
             >
               <MessageCircle size={20} /> {t("card.write")}
             </Link>
-            <a
-              href={role === "guest" ? "/login" : "tel:+77021234567"}
-              className="flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50"
-            >
-              <Phone size={20} /> {t("card.call")}
-            </a>
+            {role === "guest" ? (
+              <Link href="/login" className="flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50">
+                <Phone size={20} /> {t("card.call")}
+              </Link>
+            ) : (
+              <button type="button" onClick={call} className="flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50">
+                <Phone size={20} /> {t("card.call")}
+              </button>
+            )}
           </div>
           {role === "guest" && <p className="text-center text-sm text-muted">{t("card.needLogin")}</p>}
         </div>

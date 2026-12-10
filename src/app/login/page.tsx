@@ -9,22 +9,31 @@ import { Button, Field, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 
+const errKey = { exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
+
 export default function LoginPage() {
   const { t } = useI18n();
-  const { setRole } = useStore();
+  const { signIn } = useStore();
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (phone.replace(/\D/g, "").length < 10 || password.length < 8) {
       setError(t("auth.errFill"));
       return;
     }
-    // Демо: вход без проверки пароля. На этапе 2 — проверка через Supabase Auth.
-    setRole("user");
+    setBusy(true);
+    setError("");
+    const err = await signIn(phone, password);
+    setBusy(false);
+    if (err) {
+      setError(t(errKey[err as keyof typeof errKey] ?? "auth.errNetwork"));
+      return;
+    }
     router.push("/");
   };
 
@@ -46,8 +55,8 @@ export default function LoginPage() {
           <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </Field>
         {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
-        <Button type="submit" className="w-full">
-          {t("common.login")}
+        <Button type="submit" className="w-full" disabled={busy}>
+          {busy ? t("auth.loading") : t("common.login")}
         </Button>
       </form>
       <p className="mt-6 text-center text-muted">

@@ -16,6 +16,8 @@ export interface Person {
   completed?: number;
   verified?: boolean;
   online?: boolean;
+  phone?: string;
+  blocked?: boolean;
 }
 
 export interface Service {
@@ -30,9 +32,14 @@ export interface Service {
   district: Text;
   format: ServiceFormat;
   photos: number;
+  photoUrls?: string[]; // настоящие фото из хранилища
   top?: boolean;
+  status?: ListingStatus;
+  rejectReason?: string;
   createdAt: number; // для сортировки «новые»
 }
+
+export type ListingStatus = "pending" | "approved" | "rejected";
 
 export type OrderWhen = "urgent" | "today" | "tomorrow" | "3days" | "7days" | "any";
 
@@ -49,7 +56,12 @@ export interface Order {
   when: OrderWhen;
   deadline: Text;
   photos: number;
-  responses: string[]; // id мастеров/компаний
+  photoUrls?: string[];
+  responses: string[]; // id мастеров/компаний (видит только заказчик)
+  responsesCount?: number;
+  chosenId?: string;
+  status?: ListingStatus;
+  rejectReason?: string;
   createdAt: number;
 }
 

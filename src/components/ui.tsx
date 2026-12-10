@@ -130,9 +130,11 @@ export function PhotoPlaceholder({
   photos,
   className = "",
   big = false,
+  src,
 }: {
   icon: string;
   photos?: number;
+  src?: string; // настоящее фото; если нет — зелёная заглушка с иконкой категории
   className?: string;
   big?: boolean;
 }) {
@@ -141,7 +143,12 @@ export function PhotoPlaceholder({
     <div
       className={`relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-brand-100 via-brand-50 to-white text-brand ${className}`}
     >
-      <CategoryIcon name={icon} size={big ? 72 : 36} className="opacity-80" />
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <CategoryIcon name={icon} size={big ? 72 : 36} className="opacity-80" />
+      )}
       {photos ? (
         <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/55 px-2 py-0.5 text-xs font-semibold text-white">
           <ImageIcon size={12} aria-hidden="true" /> {photos} {t("common.photo")}
@@ -152,8 +159,9 @@ export function PhotoPlaceholder({
 }
 
 export function FavButton({ id, className = "" }: { id: string; className?: string }) {
-  const { isFavorite, toggleFavorite } = useStore();
+  const { isFavorite, toggleFavorite, role } = useStore();
   const { t } = useI18n();
+  const router = useRouter();
   const on = isFavorite(id);
   return (
     <button
@@ -162,7 +170,8 @@ export function FavButton({ id, className = "" }: { id: string; className?: stri
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        toggleFavorite(id);
+        if (role === "guest") router.push("/login");
+        else toggleFavorite(id);
       }}
       className={`flex h-9 w-9 items-center justify-center rounded-full bg-white/90 hover:bg-white ${className}`}
     >

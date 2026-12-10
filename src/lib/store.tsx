@@ -1,109 +1,179 @@
 "use client";
 
-// Состояние приложения для демо-версии: кто вошёл (роль), избранное, отклики, созданные объявления.
-// Хранится в localStorage браузера. На этапе 2 заменим на Supabase (база + авторизация).
+// Состояние текущего пользователя: вход/регистрация через Supabase Auth,
+// его профиль (роль: заказчик / мастер / компания), избранное, отклики, выбор исполнителя.
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase, phoneToEmail, formatPhone } from "./supabase";
+import { useData } from "./data";
 
 export type Role = "guest" | "user" | "master" | "company";
 
-interface DemoProfile {
+interface MyProfile {
+  id: string; // id профиля в таблице profiles
   name: string;
   phone: string;
+  birth: string; // ДД.ММ.ГГГГ
+  isAdmin: boolean;
 }
-
-const defaultProfiles: Record<Exclude<Role, "guest">, DemoProfile> = {
-  user: { name: "Дима", phone: "+7 701 123 45 67" },
-  master: { name: "Азамат", phone: "+7 702 345 67 89" },
-  company: { name: "«СтройПро» ТОО", phone: "+7 711 222 33 44" },
-};
 
 interface StoreCtx {
   role: Role;
-  setRole: (r: Role) => void;
-  profile: DemoProfile;
-  setName: (name: string) => void;
+  setRole: (r: Role) => Promise<void>;
+  profile: MyProfile;
+  myId: string | null;
+  setName: (name: string) => Promise<void>;
   favorites: string[];
   toggleFavorite: (id: string) => void;
   isFavorite: (id: string) => boolean;
-  responded: string[]; // id заказов, на которые откликнулся текущий мастер
-  respond: (orderId: string) => void;
-  chosen: Record<string, string>; // orderId -> id выбранного исполнителя
-  choose: (orderId: string, personId: string) => void;
+  responded: string[];
+  respond: (orderId: string) => Promise<string | null>;
+  chosen: Record<string, string>;
+  choose: (orderId: string, personId: string) => Promise<void>;
+  signUp: (p: { name: string; phone: string; password: string; birth: string }) => Promise<string | null>;
+  signIn: (phone: string, password: string) => Promise<string | null>;
+  signOut: () => Promise<void>;
   ready: boolean;
 }
 
 const Ctx = createContext<StoreCtx | null>(null);
 
-function load<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
+const emptyProfile: MyProfile = { id: "", name: "", phone: "", birth: "", isAdmin: false };
+
+// Переводим ошибки Supabase в понятные коды для интерфейса
+function authError(message: string) {
+  const m = message.toLowerCase();
+  if (m.includes("already registered") || m.includes("already exists")) return "exists";
+  if (m.includes("invalid login") || m.includes("invalid credentials")) return "wrong";
+  if (m.includes("email not confirmed")) return "confirm";
+  if (m.includes("password")) return "weak";
+  return "network";
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [role, setRoleState] = useState<Role>("guest");
-  const [names, setNames] = useState<Record<string, string>>({});
+  const { orders, reload } = useData();
+  const [session, setSession] = useState<Session | null>(null);
+  const [me, setMe] = useState<{ id: string; name: string; type: Role; isAdmin: boolean } | null>(null);
+  const [phone, setPhone] = useState("");
+  const [birth, setBirth] = useState("");
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [responded, setResponded] = useState<string[]>([]);
-  const [chosen, setChosen] = useState<Record<string, string>>({});
   const [ready, setReady] = useState(false);
 
-  // Читаем сохранённое состояние из браузера после загрузки страницы (иначе сервер и браузер покажут разное)
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    setRoleState(load<Role>("sheber.role", "guest"));
-    setNames(load("sheber.names", {}));
-    setFavorites(load("sheber.favorites", ["s1", "s2", "o4"]));
-    setResponded(load("sheber.responded", []));
-    setChosen(load("sheber.chosen", {}));
+  const loadMe = useCallback(async (s: Session | null) => {
+    if (!s) {
+      setMe(null);
+      setPhone("");
+      setFavorites([]);
+      setReady(true);
+      return;
+    }
+    const [p, priv, fav] = await Promise.all([
+      supabase.from("profiles").select("id,name,account_type,is_admin").eq("user_id", s.user.id).maybeSingle(),
+      supabase.rpc("my_private_profile"),
+      supabase.from("favorites").select("item_id"),
+    ]);
+    if (p.data) setMe({ id: p.data.id, name: p.data.name, type: p.data.account_type, isAdmin: p.data.is_admin });
+    const privRow = Array.isArray(priv.data) ? priv.data[0] : null;
+    setPhone(privRow?.phone ?? "");
+    setBirth(privRow?.birth_date ? privRow.birth_date.split("-").reverse().join(".") : "");
+    setFavorites((fav.data ?? []).map((f) => f.item_id));
     setReady(true);
   }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
 
-  const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      loadMe(data.session);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      // Supabase советует не вызывать запросы прямо внутри обработчика — откладываем
+      setTimeout(() => loadMe(s), 0);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [loadMe]);
 
-  const setRole = (r: Role) => {
-    setRoleState(r);
-    save("sheber.role", r);
-  };
+  const role: Role = session && me ? me.type : "guest";
+  const myId = me?.id ?? null;
 
-  const base = role === "guest" ? defaultProfiles.user : defaultProfiles[role];
-  const profile: DemoProfile = { ...base, name: names[role] || base.name };
+  // Отклики текущего мастера и выбранные исполнители берём из уже загруженных заказов
+  const responded = useMemo(() => (myId ? orders.filter((o) => o.responses.includes(myId)).map((o) => o.id) : []), [orders, myId]);
+  const chosen = useMemo(() => Object.fromEntries(orders.filter((o) => o.chosenId).map((o) => [o.id, o.chosenId!])), [orders]);
 
   const value: StoreCtx = {
     role,
-    setRole,
-    profile,
-    setName: (name) => {
-      const next = { ...names, [role]: name };
-      setNames(next);
-      save("sheber.names", next);
+    myId,
+    profile: me ? { id: me.id, name: me.name, phone: formatPhone(phone), birth, isAdmin: me.isAdmin } : emptyProfile,
+    ready,
+
+    // Выбор тарифа. Пока без оплаты: тариф включается сразу (оплату подключим следующим этапом)
+    setRole: async (r) => {
+      if (!me || r === "guest") return;
+      const { error } = await supabase.from("profiles").update({ account_type: r }).eq("id", me.id);
+      if (!error) {
+        setMe({ ...me, type: r });
+        reload();
+      }
     },
+
+    setName: async (name) => {
+      if (!me) return;
+      const { error } = await supabase.from("profiles").update({ name }).eq("id", me.id);
+      if (!error) {
+        setMe({ ...me, name });
+        reload();
+      }
+    },
+
     favorites,
     isFavorite: (id) => favorites.includes(id),
     toggleFavorite: (id) => {
-      const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
-      setFavorites(next);
-      save("sheber.favorites", next);
+      if (!session) return;
+      const has = favorites.includes(id);
+      setFavorites(has ? favorites.filter((x) => x !== id) : [...favorites, id]);
+      const q = has ? supabase.from("favorites").delete().eq("item_id", id) : supabase.from("favorites").insert({ item_id: id });
+      q.then(({ error }) => {
+        if (error) setFavorites(favorites); // откат, если база не приняла
+      });
     },
+
     responded,
-    respond: (orderId) => {
-      if (responded.includes(orderId)) return;
-      const next = [...responded, orderId];
-      setResponded(next);
-      save("sheber.responded", next);
+    respond: async (orderId) => {
+      if (!myId) return "auth";
+      const { error } = await supabase.from("responses").insert({ order_id: orderId, master_id: myId });
+      if (error && !error.message.includes("duplicate")) return error.message;
+      await reload();
+      return null;
     },
+
     chosen,
-    choose: (orderId, personId) => {
-      const next = { ...chosen, [orderId]: personId };
-      setChosen(next);
-      save("sheber.chosen", next);
+    choose: async (orderId, personId) => {
+      await supabase.from("orders").update({ chosen_id: personId }).eq("id", orderId);
+      await reload();
     },
-    ready,
+
+    signUp: async ({ name, phone, password, birth }) => {
+      const digits = phoneToEmail(phone).split("@")[0];
+      const { data, error } = await supabase.auth.signUp({
+        email: phoneToEmail(phone),
+        password,
+        options: { data: { name, phone: digits, birth_date: birth } },
+      });
+      if (error) return authError(error.message);
+      // Если в Supabase включено подтверждение email, сессии не будет
+      if (!data.session) return "confirm";
+      return null;
+    },
+
+    signIn: async (phoneNum, password) => {
+      const { error } = await supabase.auth.signInWithPassword({ email: phoneToEmail(phoneNum), password });
+      return error ? authError(error.message) : null;
+    },
+
+    signOut: async () => {
+      await supabase.auth.signOut();
+    },
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

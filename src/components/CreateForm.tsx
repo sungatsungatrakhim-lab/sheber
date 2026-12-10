@@ -3,7 +3,7 @@
 // Форма размещения заказа или услуги. После отправки объявление идёт на модерацию.
 // Правила из ТЗ: одна подкатегория на объявление, до 10 фото, цена «от/до» или «договорная».
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Camera, CircleCheck, Info, X } from "lucide-react";
 import { AppShell, Page } from "./AppShell";
 import { BackHeader, Button, Field, Segmented, Toggle, inputCls } from "./ui";
@@ -11,12 +11,34 @@ import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { categories, districts } from "@/data/catalog";
 import type { OrderWhen, ServiceFormat } from "@/data/mock";
+import { supabase } from "@/lib/supabase";
+import { useData } from "@/lib/data";
+
+// Уменьшаем фото с телефона до 1600 px перед загрузкой — быстрее грузится и меньше места
+async function shrink(file: File): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+    return blob ?? file;
+  } catch {
+    return file; // браузер не умеет открыть формат (например HEIC) — грузим как есть
+  }
+}
 
 export function CreateForm({ mode }: { mode: "order" | "service" }) {
   const { t, tr } = useI18n();
-  const { role } = useStore();
+  const { role, myId } = useStore();
+  const { reload } = useData();
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     title: "",
     categoryId: "",
@@ -28,19 +50,67 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
     district: districts[0].ru,
     when: "3days" as OrderWhen,
     format: "onsite" as ServiceFormat,
-    photos: 0,
   });
 
   const category = categories.find((c) => c.id === form.categoryId);
   const blocked = mode === "service" && !canPostServices(role);
 
-  const submit = (e: FormEvent) => {
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const ok = Array.from(list).filter((f) => f.size <= 20 * 1024 * 1024);
+    if (ok.length < list.length) setError(t("create.photoTooBig"));
+    setFiles((prev) => [...prev, ...ok.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 10));
+  };
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.subId || !form.description.trim()) {
       setError(t("create.errFill"));
       return;
     }
-    setSent(true);
+    setBusy(true);
+    setError("");
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user || !myId) throw new Error("auth");
+
+      // 1) Загружаем фото в хранилище: папка = id пользователя
+      const paths: string[] = [];
+      for (const { file } of files) {
+        const blob = await shrink(file);
+        const ext = blob.type === "image/jpeg" ? "jpg" : file.name.split(".").pop() || "jpg";
+        const path = `${auth.user.id}/${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from("photos").upload(path, blob, { contentType: blob.type || file.type });
+        if (upErr) throw upErr;
+        paths.push(path);
+      }
+
+      // 2) Создаём объявление — оно уходит на модерацию (статус pending ставит база)
+      const district = districts.find((d) => d.ru === form.district);
+      const common = {
+        sub_id: form.subId,
+        title: form.title.trim(),
+        description: form.description.trim(),
+        negotiable: form.negotiable,
+        district: form.district,
+        district_kk: district?.kk ?? null,
+        photos: paths,
+      };
+      const from = form.negotiable || !form.priceFrom ? null : Number(form.priceFrom);
+      const to = form.negotiable || !form.priceTo ? null : Number(form.priceTo);
+      const { error: dbErr } =
+        mode === "order"
+          ? await supabase.from("orders").insert({ ...common, customer_id: myId, budget_from: from, budget_to: to, urgency: form.when, deadline: t(`when.${form.when}` as DictKey) })
+          : await supabase.from("services").insert({ ...common, owner_id: myId, price_from: from, price_to: to, format: form.format });
+      if (dbErr) throw dbErr;
+      await reload();
+      setSent(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err);
+      setError(msg.includes("limit_reached") ? t(mode === "order" ? "create.limitOrders" : "create.limitServices") : msg === "auth" ? t("create.needLogin") : t("create.errSave"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (sent)
@@ -62,7 +132,14 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
     <AppShell header={false}>
       <BackHeader title={mode === "order" ? t("create.order") : t("create.service")} />
       <Page className="max-w-2xl pt-4">
-        {blocked ? (
+        {role === "guest" ? (
+          <div className="rounded-3xl bg-brand-50 p-6 text-center">
+            <p className="font-semibold">{t("create.needLogin")}</p>
+            <Button href="/login" className="mt-4">
+              {t("common.login")}
+            </Button>
+          </div>
+        ) : blocked ? (
           <div className="rounded-3xl bg-brand-50 p-6 text-center">
             <p className="font-semibold">{t("create.needSubscription")}</p>
             <Button href="/subscription" className="mt-4">
@@ -174,23 +251,25 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
             <div>
               <span className="mb-1.5 block text-sm font-semibold">{t("create.photos")}</span>
               <div className="flex flex-wrap gap-2">
-                {Array.from({ length: form.photos }).map((_, i) => (
-                  <div key={i} className="relative flex h-20 w-20 items-center justify-center rounded-2xl bg-brand-100 text-brand">
-                    <Camera size={22} />
+                {files.map((f, i) => (
+                  <div key={f.url} className="relative h-20 w-20 rounded-2xl bg-brand-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.url} alt="" className="h-full w-full rounded-2xl object-cover" />
                     <button
                       type="button"
                       aria-label="×"
-                      onClick={() => setForm({ ...form, photos: form.photos - 1 })}
+                      onClick={() => setFiles(files.filter((_, j) => j !== i))}
                       className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white"
                     >
                       <X size={14} />
                     </button>
                   </div>
                 ))}
-                {form.photos < 10 && (
+                <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+                {files.length < 10 && (
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, photos: form.photos + 1 })}
+                    onClick={() => fileInput.current?.click()}
                     className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-brand-200 text-xs font-semibold text-brand hover:bg-brand-50"
                   >
                     <Camera size={22} /> {t("create.addPhoto")}
@@ -213,8 +292,8 @@ export function CreateForm({ mode }: { mode: "order" | "service" }) {
               </p>
             )}
 
-            <Button type="submit" className="w-full">
-              {t("create.publish")}
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? t("auth.loading") : t("create.publish")}
             </Button>
           </form>
         )}

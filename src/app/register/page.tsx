@@ -2,6 +2,7 @@
 
 // Регистрация. Первая версия: имя, телефон, пароль, дата рождения (18+).
 // Вход по коду из WhatsApp подключим, когда будет WhatsApp Business.
+// Аккаунт создаётся в Supabase Auth, профиль — автоматически в таблице profiles.
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -11,6 +12,8 @@ import { OnbLayout } from "@/components/Onboarding";
 import { Button, Field, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+
+const errKey = { exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
 
 function ageFrom(dateStr: string) {
   const d = new Date(dateStr);
@@ -24,12 +27,13 @@ function ageFrom(dateStr: string) {
 
 export default function RegisterPage() {
   const { t } = useI18n();
-  const { setRole, setName } = useStore();
+  const { signUp } = useStore();
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const [form, setForm] = useState({ name: "", phone: "", password: "", birth: "", agree: false });
   const [error, setError] = useState("");
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!form.name || form.phone.replace(/\D/g, "").length < 10 || form.password.length < 8 || !form.birth || !form.agree) {
       setError(t("auth.errFill"));
@@ -39,8 +43,14 @@ export default function RegisterPage() {
       setError(t("auth.errAge"));
       return;
     }
-    setRole("user");
-    setName(form.name.trim());
+    setBusy(true);
+    setError("");
+    const err = await signUp({ name: form.name.trim(), phone: form.phone, password: form.password, birth: form.birth });
+    setBusy(false);
+    if (err) {
+      setError(t(errKey[err as keyof typeof errKey] ?? "auth.errNetwork"));
+      return;
+    }
     router.push("/subscription");
   };
 
@@ -95,8 +105,8 @@ export default function RegisterPage() {
 
         {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
 
-        <Button type="submit" className="w-full">
-          {t("auth.submit")}
+        <Button type="submit" className="w-full" disabled={busy}>
+          {busy ? t("auth.loading") : t("auth.submit")}
         </Button>
       </form>
 

@@ -12,7 +12,8 @@ import { OrderCard, ServiceCard } from "@/components/Cards";
 import { Button, Segmented, Toggle, inputCls } from "@/components/ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { categories, districts, findSub } from "@/data/catalog";
-import { findPerson, orders, services, type OrderWhen } from "@/data/mock";
+import type { OrderWhen } from "@/data/mock";
+import { isPublic, useData } from "@/lib/data";
 
 type Tab = "services" | "orders";
 type PhotoFilter = "all" | "with" | "without";
@@ -54,6 +55,10 @@ export default function CatalogPage() {
 function Catalog() {
   const params = useSearchParams();
   const { t, tr, lang } = useI18n();
+  const data = useData();
+  const { findPerson } = data;
+  const services = useMemo(() => data.services.filter(isPublic), [data.services]);
+  const orders = useMemo(() => data.orders.filter(isPublic), [data.orders]);
   const [tab, setTab] = useState<Tab>(params.get("tab") === "orders" ? "orders" : "services");
   const [query, setQuery] = useState("");
   const [cats, setCats] = useState<string[]>(params.get("category") ? [params.get("category")!] : []);
@@ -125,7 +130,7 @@ function Catalog() {
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cats, filters, lang]);
+  }, [q, cats, filters, lang, services, orders]);
 
   const orderList = useMemo(() => {
     const whenRank: Record<OrderWhen, number> = { urgent: 0, today: 1, tomorrow: 2, "3days": 3, "7days": 4, any: 5 };
@@ -150,7 +155,7 @@ function Catalog() {
         return list.sort((a, b) => b.createdAt - a.createdAt);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cats, filters, lang]);
+  }, [q, cats, filters, lang, services, orders]);
 
   const switchTab = (next: Tab) => {
     setTab(next);
