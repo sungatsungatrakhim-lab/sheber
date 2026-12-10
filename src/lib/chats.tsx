@@ -16,10 +16,12 @@ export interface ChatItem {
   lastFromMe: boolean;
   lastAt: number;
   unread: number;
+  hiddenAt: number | null; // когда я «удалил» чат у себя (переписка до этого момента скрыта)
 }
 
 interface ChatsCtx {
-  chats: ChatItem[];
+  chats: ChatItem[]; // все мои чаты, включая скрытые
+  visible: ChatItem[]; // для списка: скрытые показываются снова, только если пришло новое сообщение
   unreadTotal: number;
   loading: boolean;
   reload: () => Promise<void>;
@@ -44,7 +46,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
     }
     const { data } = await supabase.rpc("my_chats");
     setChats(
-      (data ?? []).map((r: { id: string; kind: "service" | "order"; ref_id: string; other_id: string; last_text: string | null; last_sender: string | null; last_at: string; unread: number }) => ({
+      (data ?? []).map((r: { id: string; kind: "service" | "order"; ref_id: string; other_id: string; last_text: string | null; last_sender: string | null; last_at: string; unread: number; hidden_at: string | null }) => ({
         id: r.id,
         kind: r.kind,
         refId: r.ref_id,
@@ -53,6 +55,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
         lastFromMe: r.last_sender === myId,
         lastAt: new Date(r.last_at).getTime(),
         unread: r.unread,
+        hiddenAt: r.hidden_at ? new Date(r.hidden_at).getTime() : null,
       })),
     );
     setLoadedFor(myId);
@@ -76,6 +79,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ChatsCtx>(
     () => ({
       chats,
+      visible: chats.filter((c) => !c.hiddenAt || c.lastAt > c.hiddenAt),
       loading,
       reload,
       unreadTotal: chats.reduce((n, c) => n + c.unread, 0),

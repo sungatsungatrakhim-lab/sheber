@@ -96,6 +96,8 @@ export function ChatView({ id }: { id: string }) {
     );
   if (!chat) notFound();
 
+  // Если я удалял чат у себя — старую переписку не показываю
+  const shown = messages!.filter((m) => !chat.hiddenAt || new Date(m.created_at).getTime() > chat.hiddenAt);
   const person = findPerson(chat.otherId) ?? { id: chat.otherId, name: "—", type: "user" as const };
   const isPro = person.type === "master" || person.type === "company";
   const ref = chat.kind === "service" ? services.find((s) => s.id === chat.refId) : orders.find((o) => o.id === chat.refId);
@@ -177,12 +179,12 @@ export function ChatView({ id }: { id: string }) {
             </Link>
           )}
 
-          {messages!.length === 0 && <p className="py-10 text-center text-sm text-muted">{t("chat.noMessages")}</p>}
+          {shown.length === 0 && <p className="py-10 text-center text-sm text-muted">{t("chat.noMessages")}</p>}
 
-          {messages!.map((m, i) => {
+          {shown.map((m, i) => {
             const mine = m.sender_id === myId;
             const label = dayLabel(m.created_at);
-            const showDay = i === 0 || dayLabel(messages![i - 1].created_at) !== label;
+            const showDay = i === 0 || dayLabel(shown[i - 1].created_at) !== label;
             return (
               <div key={m.id}>
                 {showDay && <div className="py-1 text-center text-xs font-semibold text-muted">{label}</div>}

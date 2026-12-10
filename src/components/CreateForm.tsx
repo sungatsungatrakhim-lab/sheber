@@ -139,7 +139,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
       setSent(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err);
-      setError(msg.includes("limit_reached") ? t(mode === "order" ? "create.limitOrders" : "create.limitServices") : msg === "auth" ? t("create.needLogin") : t("create.errSave"));
+      setError(msg.includes("services_one_per_sub") || msg.includes("duplicate key") ? t("create.dupSub") : msg.includes("limit_reached") ? t(mode === "order" ? "create.limitOrders" : "create.limitServices") : msg === "auth" ? t("create.needLogin") : t("create.errSave"));
     } finally {
       setBusy(false);
     }

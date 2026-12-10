@@ -18,7 +18,7 @@ export default function ChatsPage() {
   const { t, tr, lang } = useI18n();
   const { role } = useStore();
   const { findPerson, services, orders } = useData();
-  const { chats, loading } = useChats();
+  const { visible: chats, loading } = useChats();
   const [filter, setFilter] = useState<Filter>("all");
 
   const list = chats.filter((c) => filter === "all" || c.kind === filter);

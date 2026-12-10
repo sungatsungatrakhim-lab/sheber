@@ -1,6 +1,6 @@
 "use client";
 
-// Информация о чате: собеседник, ссылка на объявление, удаление переписки.
+// Информация о чате: собеседник, ссылка на объявление, удаление чата (только у себя — по ТЗ).
 // «Заблокировать» и «Пожаловаться» появятся вместе с админ-панелью.
 
 import { useState } from "react";
@@ -31,7 +31,7 @@ export function ChatInfoView({ id }: { id: string }) {
 
   const remove = async () => {
     setBusy(true);
-    await supabase.from("chats").delete().eq("id", id);
+    await supabase.rpc("hide_chat", { p_chat: id });
     await reload();
     router.replace("/chats");
   };
@@ -60,7 +60,7 @@ export function ChatInfoView({ id }: { id: string }) {
           <ListRow icon={<Trash2 size={20} />} title={t("chat.delete")} onClick={() => setAsk(true)} danger />
         </Card>
       </Page>
-      <ConfirmDelete open={ask} busy={busy} title={t("chat.deleteQ")} onCancel={() => setAsk(false)} onConfirm={remove} />
+      <ConfirmDelete open={ask} busy={busy} title={t("chat.deleteQ")} sub={t("chat.deleteSub")} onCancel={() => setAsk(false)} onConfirm={remove} />
     </AppShell>
   );
 }
