@@ -26,7 +26,7 @@ function isActive(pathname: string, href: string) {
 
 export function AppShell({ children, header = true }: { children: ReactNode; header?: boolean }) {
   const pathname = usePathname();
-  const { t } = useI18n();
+  const { t, lang, setLang } = useI18n();
   const { role, profile } = useStore();
   const unread = role === "guest" ? 0 : chats.reduce((n, c) => n + c.unread, 0);
 
@@ -38,7 +38,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
             <Link href="/" aria-label="Шебер">
               <Logo />
             </Link>
-            <button type="button" className="ml-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm text-muted hover:bg-brand-50">
+            <button type="button" className="ml-1 hidden items-center gap-1 rounded-full sm:inline-flex px-2 py-1 text-sm text-muted hover:bg-brand-50">
               <MapPin size={15} className="text-brand" aria-hidden="true" />
               {t("common.city")}
               <ChevronDown size={14} aria-hidden="true" />
@@ -58,7 +58,21 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
               ))}
             </nav>
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+              {/* Переключатель языка — всегда виден в шапке */}
+              <div className="flex rounded-full bg-brand-50 p-0.5" role="group" aria-label="Язык / Тіл">
+                {(["ru", "kk"] as const).map((l) => (
+                  <button
+                    type="button"
+                    key={l}
+                    onClick={() => setLang(l)}
+                    aria-pressed={lang === l}
+                    className={`h-8 rounded-full px-2.5 text-xs font-bold transition ${lang === l ? "bg-brand text-white shadow-sm" : "text-brand-dark"}`}
+                  >
+                    {l === "ru" ? "РУС" : "ҚАЗ"}
+                  </button>
+                ))}
+              </div>
               <Link
                 href="/notifications"
                 aria-label={t("n.title")}
