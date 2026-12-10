@@ -4,7 +4,6 @@
 // в демо тариф включается сразу.
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Check, Crown, Info } from "lucide-react";
 import { OnbLayout } from "@/components/Onboarding";
@@ -93,9 +92,9 @@ export default function SubscriptionPage() {
         >
           {t("sub.choose")}
         </Button>
-        <Link href="/" className="block py-2 text-center font-semibold text-muted hover:text-ink">
+        <Button href="/" variant="outline" className="w-full">
           {t("sub.skip")}
-        </Link>
+        </Button>
       </div>
     </OnbLayout>
   );

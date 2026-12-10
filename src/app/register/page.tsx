@@ -51,7 +51,7 @@ export default function RegisterPage() {
       setError(t(errKey[err as keyof typeof errKey] ?? "auth.errNetwork"));
       return;
     }
-    router.push("/subscription");
+    router.push("/register/role");
   };
 
   return (
