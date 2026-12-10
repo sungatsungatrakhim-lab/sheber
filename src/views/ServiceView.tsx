@@ -11,7 +11,8 @@ import { usePriceText } from "@/components/Cards";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
-import { chats, type Person } from "@/data/mock";
+import type { Person } from "@/data/mock";
+import { WriteButton } from "@/components/WriteButton";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { LoadingPage } from "@/components/Loading";
@@ -39,8 +40,6 @@ export function ServiceView({ id }: { id: string }) {
   };
   const found = findSub(service.subId);
   const ownerReviews = reviews.filter((r) => r.targetId === owner.id);
-  const chat = chats.find((c) => c.refId === service.id);
-  const writeHref = role === "guest" ? "/login" : chat ? `/chats/${chat.id}` : "/chats";
 
   return (
     <AppShell header={false}>
@@ -150,13 +149,15 @@ export function ServiceView({ id }: { id: string }) {
           )}
 
           {/* Кнопки действий */}
+          {!isMine && (
           <div className="sticky bottom-20 z-20 grid grid-cols-2 gap-3 rounded-3xl bg-white/90 p-2 backdrop-blur md:bottom-4">
-            <Link
-              href={writeHref}
+            <WriteButton
+              kind="service"
+              refId={service.id}
               className="flex h-13 items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark"
             >
               <MessageCircle size={20} /> {t("card.write")}
-            </Link>
+            </WriteButton>
             {role === "guest" ? (
               <Link href="/login" className="flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50">
                 <Phone size={20} /> {t("card.call")}
@@ -167,6 +168,7 @@ export function ServiceView({ id }: { id: string }) {
               </button>
             )}
           </div>
+          )}
           {role === "guest" && <p className="text-center text-sm text-muted">{t("card.needLogin")}</p>}
         </div>
       </Page>

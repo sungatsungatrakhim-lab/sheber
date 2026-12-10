@@ -11,7 +11,7 @@ import { Logo } from "./Logo";
 import { Avatar } from "./ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
-import { chats } from "@/data/mock";
+import { useChats } from "@/lib/chats";
 
 const navItems: { href: string; key: DictKey; icon: typeof Home }[] = [
   { href: "/", key: "nav.home", icon: Home },
@@ -28,7 +28,8 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
   const pathname = usePathname();
   const { t, lang, setLang } = useI18n();
   const { role, profile } = useStore();
-  const unread = role === "guest" ? 0 : chats.reduce((n, c) => n + c.unread, 0);
+  const { unreadTotal } = useChats();
+  const unread = role === "guest" ? 0 : unreadTotal;
 
   return (
     <div className="min-h-screen">

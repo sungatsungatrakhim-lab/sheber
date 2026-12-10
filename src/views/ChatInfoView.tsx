@@ -1,20 +1,40 @@
 "use client";
 
+// Информация о чате: собеседник, ссылка на объявление, удаление переписки.
+// «Заблокировать» и «Пожаловаться» появятся вместе с админ-панелью.
+
 import { useState } from "react";
-import { notFound } from "next/navigation";
-import { Ban, Bell, Flag, Image as ImageIcon, Link2, Trash2 } from "lucide-react";
+import { notFound, useRouter } from "next/navigation";
+import { Link2, Trash2, User } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, BackHeader, Card, ListRow, Rating, Toggle } from "@/components/ui";
+import { Avatar, BackHeader, Card, ListRow, Rating } from "@/components/ui";
+import { LoadingPage } from "@/components/Loading";
+import { ConfirmDelete } from "@/components/ConfirmDialog";
 import { useI18n } from "@/lib/i18n";
-import { chats, findPerson } from "@/data/mock";
+import { useData } from "@/lib/data";
+import { useChats } from "@/lib/chats";
+import { supabase } from "@/lib/supabase";
 
 export function ChatInfoView({ id }: { id: string }) {
   const { t } = useI18n();
-  const [notify, setNotify] = useState(true);
+  const router = useRouter();
+  const { findPerson, loading } = useData();
+  const { chats, loading: chatsLoading, reload } = useChats();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (loading || chatsLoading) return <LoadingPage header={false} />;
   const chat = chats.find((c) => c.id === id);
   if (!chat) notFound();
-  const person = findPerson(chat.withId)!;
+  const person = findPerson(chat.otherId) ?? { id: "", name: "—", type: "user" as const };
   const refHref = chat.kind === "service" ? `/services/${chat.refId}` : `/orders/${chat.refId}`;
+
+  const remove = async () => {
+    setBusy(true);
+    await supabase.from("chats").delete().eq("id", id);
+    await reload();
+    router.replace("/chats");
+  };
 
   return (
     <AppShell header={false}>
@@ -24,20 +44,23 @@ export function ChatInfoView({ id }: { id: string }) {
           <Avatar name={person.name} size={56} company={person.type === "company"} />
           <div>
             <div className="text-lg font-bold">{person.name}</div>
-            <Rating rating={person.rating} reviews={person.reviews} />
+            {"rating" in person && person.rating !== undefined ? (
+              <Rating rating={person.rating} reviews={person.reviews} />
+            ) : (
+              <div className="flex items-center gap-1 text-sm text-muted">
+                <User size={14} /> {t("card.customer")}
+              </div>
+            )}
           </div>
         </Card>
         <Card className="divide-y divide-line overflow-hidden">
-          <ListRow icon={<Bell size={20} />} title={t("chat.notifications")} right={<Toggle checked={notify} onChange={setNotify} label={t("chat.notifications")} />} />
-          <ListRow icon={<ImageIcon size={20} />} title={t("chat.media")} sub={`12 ${t("chat.files")}`} href={`/chats/${id}`} />
           <ListRow icon={<Link2 size={20} />} title={t("chat.adLink")} href={refHref} />
         </Card>
         <Card className="divide-y divide-line overflow-hidden">
-          <ListRow icon={<Ban size={20} />} title={t("chat.block")} onClick={() => {}} danger />
-          <ListRow icon={<Flag size={20} />} title={t("chat.report")} onClick={() => {}} danger />
-          <ListRow icon={<Trash2 size={20} />} title={t("chat.delete")} onClick={() => {}} danger />
+          <ListRow icon={<Trash2 size={20} />} title={t("chat.delete")} onClick={() => setAsk(true)} danger />
         </Card>
       </Page>
+      <ConfirmDelete open={ask} busy={busy} title={t("chat.deleteQ")} onCancel={() => setAsk(false)} onConfirm={remove} />
     </AppShell>
   );
 }

@@ -15,6 +15,7 @@ import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
 import { LoadingPage } from "@/components/Loading";
 import { RejectNote, StatusBadge } from "@/components/StatusBadge";
+import { WriteButton } from "@/components/WriteButton";
 import { useState } from "react";
 
 export function OrderView({ id }: { id: string }) {
@@ -115,8 +116,17 @@ export function OrderView({ id }: { id: string }) {
                 </Link>
               ) : isPro ? (
                 hasResponded ? (
-                  <div className="flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-brand-50 px-4 text-center font-semibold text-brand-dark">
-                    <Check size={20} className="shrink-0" /> {t("card.responded")}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex min-h-13 items-center justify-center gap-1.5 rounded-2xl bg-brand-50 px-2 text-center text-sm font-semibold text-brand-dark">
+                      <Check size={18} className="shrink-0" /> {t("card.respondedShort")}
+                    </div>
+                    <WriteButton
+                      kind="order"
+                      refId={order.id}
+                      className="flex min-h-13 items-center justify-center gap-1.5 rounded-2xl bg-brand px-2 text-sm font-bold text-white hover:bg-brand-dark"
+                    >
+                      <MessageCircle size={18} /> {t("card.writeCustomer")}
+                    </WriteButton>
                   </div>
                 ) : (
                   <button type="button"
@@ -172,6 +182,15 @@ export function ResponderRow({ personId, orderId }: { personId: string; orderId:
         <div className="truncate font-bold">{p.name}</div>
         <Rating rating={p.rating} reviews={p.reviews} small />
       </div>
+      <WriteButton
+        kind="order"
+        refId={orderId}
+        withId={personId}
+        ariaLabel={t("card.write")}
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-brand text-brand hover:bg-brand-50"
+      >
+        <MessageCircle size={18} />
+      </WriteButton>
       {isChosen ? (
         <span className="rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-dark">{t("card.chosen")}</span>
       ) : (
