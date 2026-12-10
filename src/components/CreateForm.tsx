@@ -153,7 +153,10 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
           <CircleCheck size={72} className="text-brand" />
           <h1 className="mt-4 text-2xl font-extrabold">{editing ? t("create.saved") : t("create.sent")}</h1>
           <p className="mt-2 text-muted">{editing ? t("create.savedSub") : t("create.sentSub")}</p>
-          <Button href={mode === "order" ? "/profile/orders" : "/profile/services"} className="mt-8 w-full">
+          <p className="mt-5 w-full rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+            ⏳ {mode === "order" ? t("create.whereOrder") : t("create.whereService")}
+          </p>
+          <Button href={mode === "order" ? "/profile/orders" : "/profile/services?tab=moderation"} className="mt-4 w-full">
             {mode === "order" ? t("prof.myOrders") : t("prof.myServices")}
           </Button>
           <Button href="/" variant="ghost" className="mt-2 w-full">
@@ -230,7 +233,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
                 value={form.description}
                 maxLength={2000}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder={t("create.descPh")}
+                placeholder={mode === "order" ? t("create.descPh") : t("create.descPhService")}
               />
             </Field>
 

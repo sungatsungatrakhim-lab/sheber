@@ -2,7 +2,7 @@
 
 // Внутренние экраны профиля
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Building2,
@@ -22,6 +22,8 @@ import {
   MapPin,
   MessageCircle,
   MonitorSmartphone,
+  Clock,
+  ChevronRight,
   Pencil,
   Trash2,
   Phone,
@@ -137,6 +139,11 @@ export function MyServicesPage() {
   const { services, reload } = useData();
   const price = usePriceText();
   const [tab, setTab] = useState<"active" | "moderation" | "archive">("active");
+  // После создания услуги открываемся сразу на вкладке «На модерации» (/profile/services?tab=moderation)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get("tab") === "moderation") setTab("moderation");
+  }, []);
   const mine = services.filter((s) => s.ownerId === myId);
   const active = mine.filter((s) => s.status === "approved");
   const moderation = mine.filter((s) => s.status !== "approved");
@@ -167,6 +174,42 @@ export function MyServicesPage() {
           { value: "archive", label: t("prof.archive"), count: 0 },
         ]}
       />
+      {tab !== "moderation" && moderation.some((x) => x.status === "rejected") && (
+        <button
+          type="button"
+          onClick={() => setTab("moderation")}
+          className="flex w-full items-center gap-3 rounded-2xl bg-red-50 p-3 text-left text-sm text-danger"
+        >
+          <span className="flex-1">
+            <b>
+              {t("st.rejected")}: {moderation.filter((x) => x.status === "rejected").length}
+            </b>{" "}
+            — {t("prof.rejectedSub")}
+          </span>
+          <ChevronRight size={18} className="shrink-0" />
+        </button>
+      )}
+      {tab !== "moderation" && moderation.some((x) => x.status === "pending") && (
+        <button
+          type="button"
+          onClick={() => setTab("moderation")}
+          className="flex w-full items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left text-amber-900"
+        >
+          <Clock size={20} className="shrink-0" />
+          <span className="flex-1 text-sm">
+            <b>
+              {t("prof.onCheck")}: {moderation.filter((x) => x.status === "pending").length}
+            </b>
+            <span className="block">{t("prof.onCheckSub")}</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0" />
+        </button>
+      )}
+      {tab === "moderation" && moderation.some((s) => s.status === "pending") && (
+        <p className="flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+          <Clock size={18} className="mt-0.5 shrink-0" /> {t("prof.onCheckSub")}
+        </p>
+      )}
       <Button href="/create/service" variant="outline" className="w-full" disabled={mine.length >= limit}>
         <Plus size={20} /> {t("prof.addService")} ({mine.length}/{limit})
       </Button>
