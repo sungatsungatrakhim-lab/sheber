@@ -16,11 +16,14 @@ import { useData } from "@/lib/data";
 import { LoadingPage } from "@/components/Loading";
 import { RejectNote, StatusBadge } from "@/components/StatusBadge";
 import { WriteButton } from "@/components/WriteButton";
+import { dealErrorKey, isActive, useDeals } from "@/lib/deals";
+import { DealCard } from "@/components/DealCard";
 import { useState } from "react";
 
 export function OrderView({ id }: { id: string }) {
   const { t, tr } = useI18n();
   const { role, responded, respond, myId } = useStore();
+  const { deals } = useDeals();
   const { orders, findPerson, loading } = useData();
   const [busy, setBusy] = useState(false);
   const price = usePriceText();
@@ -74,6 +77,13 @@ export function OrderView({ id }: { id: string }) {
           </Card>
 
           {isMine && <RejectNote status={order.status} reason={order.rejectReason} />}
+
+          {/* Мой заказ с исполнителем по этому объявлению (запрос/в работе/завершён) */}
+          {deals
+            .filter((d) => d.kind === "order" && d.refId === order.id && (isActive(d) || d.status === "completed"))
+            .map((d) => (
+              <DealCard key={d.id} deal={d} />
+            ))}
 
           <section>
             <h2 className="mb-1 font-bold">{t("card.description")}</h2>
@@ -169,14 +179,17 @@ function Row({ icon, label, value, strong }: { icon: React.ReactNode; label: str
 
 export function ResponderRow({ personId, orderId }: { personId: string; orderId: string }) {
   const { t } = useI18n();
-  const { chosen, choose } = useStore();
   const { findPerson } = useData();
+  const { deals, request } = useDeals();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const p = findPerson(personId);
   if (!p) return null;
-  const isChosen = chosen[orderId] === personId;
-  const someoneChosen = !!chosen[orderId];
+  // Последняя сделка с этим мастером по заказу и есть ли активная с кем-то
+  const mine = deals.find((d) => d.kind === "order" && d.refId === orderId && d.proId === personId);
+  const someoneActive = deals.some((d) => d.kind === "order" && d.refId === orderId && isActive(d));
   return (
-    <Card className="flex items-center gap-3 p-3">
+    <Card className="flex flex-wrap items-center gap-3 p-3">
       <Avatar name={p.name} size={48} company={p.type === "company"} />
       <div className="min-w-0 flex-1">
         <div className="truncate font-bold">{p.name}</div>
@@ -191,17 +204,27 @@ export function ResponderRow({ personId, orderId }: { personId: string; orderId:
       >
         <MessageCircle size={18} />
       </WriteButton>
-      {isChosen ? (
-        <span className="rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-dark">{t("card.chosen")}</span>
+      {mine && (mine.status === "requested" || mine.status === "accepted" || mine.status === "completed") ? (
+        <span className="rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-dark">
+          {mine.status === "requested" ? t("deal.requestSent") : t("deal.executor")}
+        </span>
+      ) : mine && (mine.status === "declined" || mine.status === "expired") ? (
+        <span className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-danger">{t("deal.refused")}</span>
       ) : (
         <button type="button"
-          disabled={someoneChosen}
-          onClick={() => choose(orderId, personId)}
+          disabled={someoneActive || busy}
+          onClick={async () => {
+            setBusy(true);
+            const e = await request("order", orderId, personId);
+            setBusy(false);
+            setErr(e ? t(dealErrorKey(e)) : "");
+          }}
           className="h-10 rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-40"
         >
           {t("card.choose")}
         </button>
       )}
+      {err && <p role="alert" className="w-full text-center text-xs text-danger">{err}</p>}
     </Card>
   );
 }

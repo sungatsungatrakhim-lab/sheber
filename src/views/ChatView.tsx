@@ -15,6 +15,8 @@ import { useData } from "@/lib/data";
 import { useChats } from "@/lib/chats";
 import { supabase } from "@/lib/supabase";
 import { findSub } from "@/data/catalog";
+import { useDeals } from "@/lib/deals";
+import { DealCard } from "@/components/DealCard";
 
 interface Msg {
   id: number;
@@ -36,6 +38,7 @@ export function ChatView({ id }: { id: string }) {
   const { myId, ready } = useStore();
   const { services, orders, findPerson, loading: dataLoading } = useData();
   const { chats, loading: chatsLoading, reload: reloadChats } = useChats();
+  const { deals } = useDeals();
   const [messages, setMessages] = useState<Msg[] | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -178,6 +181,14 @@ export function ChatView({ id }: { id: string }) {
               <ChevronRight size={18} className="text-muted" />
             </Link>
           )}
+
+          {/* Заказ по этой переписке: принять / завершить / отзыв прямо из чата */}
+          {deals
+            .filter((d) => d.chatId === id && (d.status === "requested" || d.status === "accepted" || (d.status === "completed" && d.clientId === myId)))
+            .slice(0, 1)
+            .map((d) => (
+              <DealCard key={d.id} deal={d} compact />
+            ))}
 
           {shown.length === 0 && <p className="py-10 text-center text-sm text-muted">{t("chat.noMessages")}</p>}
 

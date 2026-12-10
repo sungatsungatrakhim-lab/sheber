@@ -9,6 +9,7 @@ import {
   Bell,
   Briefcase,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   Crown,
   FileText,
@@ -23,6 +24,7 @@ import Link from "next/link";
 import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, Button, Card, ListRow, Rating, Verified } from "@/components/ui";
 import { useData } from "@/lib/data";
+import { useDeals } from "@/lib/deals";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 
@@ -30,6 +32,7 @@ export default function ProfilePage() {
   const { t } = useI18n();
   const { role, signOut, profile, myId, ready } = useStore();
   const { findPerson, services, orders } = useData();
+  const { incoming } = useDeals();
   const me = myId ? findPerson(myId) : undefined;
   const myServices = services.filter((s) => s.ownerId === myId).length;
   const myOrders = orders.filter((o) => o.customerId === myId).length;
@@ -130,6 +133,12 @@ export default function ProfilePage() {
         <Card className="divide-y divide-line overflow-hidden">
           {role === "company" && <ListRow icon={<FileText size={20} />} title={t("prof.documents")} href="/profile/documents" />}
           {isPro && <ListRow icon={<Briefcase size={20} />} title={t("prof.myServices")} href="/profile/services" />}
+          <ListRow
+            icon={<ClipboardCheck size={20} />}
+            title={t("deal.title")}
+            href="/deals"
+            right={incoming > 0 ? <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-danger px-1.5 text-xs font-bold text-white">{incoming}</span> : undefined}
+          />
           <ListRow icon={<ClipboardList size={20} />} title={t("prof.myOrders")} href="/profile/orders" />
           <ListRow icon={<Heart size={20} />} title={t("prof.favorites")} href="/profile/favorites" />
           {isPro && <ListRow icon={<Crown size={20} />} title={t("prof.subscription")} href="/profile/subscription" />}

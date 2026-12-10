@@ -12,6 +12,7 @@ import { Avatar } from "./ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { useChats } from "@/lib/chats";
+import { useDeals } from "@/lib/deals";
 
 const navItems: { href: string; key: DictKey; icon: typeof Home }[] = [
   { href: "/", key: "nav.home", icon: Home },
@@ -29,6 +30,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
   const { t, lang, setLang } = useI18n();
   const { role, profile } = useStore();
   const { unreadTotal } = useChats();
+  const { incoming } = useDeals();
   const unread = role === "guest" ? 0 : unreadTotal;
 
   return (
@@ -124,6 +126,11 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
                 {href === "/chats" && unread > 0 && (
                   <span className="absolute left-1/2 top-2 ml-2 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-danger px-1 text-[10px] text-white">
                     {unread}
+                  </span>
+                )}
+                {href === "/profile" && role !== "guest" && incoming > 0 && (
+                  <span className="absolute left-1/2 top-2 ml-2 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-danger px-1 text-[10px] text-white">
+                    {incoming}
                   </span>
                 )}
               </Link>

@@ -74,6 +74,7 @@ export interface Review {
   rating: number;
   text: Text;
   date: string;
+  dealId?: string; // отзыв по завершённому заказу
 }
 
 export interface ChatMessage {

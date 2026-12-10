@@ -13,6 +13,7 @@ import { useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import type { Person } from "@/data/mock";
 import { WriteButton } from "@/components/WriteButton";
+import { OrderServiceButton } from "@/components/OrderServiceButton";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { LoadingPage } from "@/components/Loading";
@@ -150,20 +151,21 @@ export function ServiceView({ id }: { id: string }) {
 
           {/* Кнопки действий */}
           {!isMine && (
-          <div className="sticky bottom-20 z-20 grid grid-cols-2 gap-3 rounded-3xl bg-white/90 p-2 backdrop-blur md:bottom-4">
+          <div className="sticky bottom-20 z-20 grid grid-cols-2 gap-2 rounded-3xl bg-white/90 p-2 backdrop-blur md:bottom-4">
+            <OrderServiceButton serviceId={service.id} />
             <WriteButton
               kind="service"
               refId={service.id}
-              className="flex h-13 items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark"
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50"
             >
               <MessageCircle size={20} /> {t("card.write")}
             </WriteButton>
             {role === "guest" ? (
-              <Link href="/login" className="flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50">
+              <Link href="/login" className="flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50">
                 <Phone size={20} /> {t("card.call")}
               </Link>
             ) : (
-              <button type="button" onClick={call} className="flex h-13 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50">
+              <button type="button" onClick={call} className="flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50">
                 <Phone size={20} /> {t("card.call")}
               </button>
             )}

@@ -29,8 +29,6 @@ interface StoreCtx {
   isFavorite: (id: string) => boolean;
   responded: string[];
   respond: (orderId: string) => Promise<string | null>;
-  chosen: Record<string, string>;
-  choose: (orderId: string, personId: string) => Promise<void>;
   signUp: (p: { name: string; phone: string; password: string; birth: string }) => Promise<string | null>;
   signIn: (phone: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -99,7 +97,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Отклики текущего мастера и выбранные исполнители берём из уже загруженных заказов
   const responded = useMemo(() => (myId ? orders.filter((o) => o.responses.includes(myId)).map((o) => o.id) : []), [orders, myId]);
-  const chosen = useMemo(() => Object.fromEntries(orders.filter((o) => o.chosenId).map((o) => [o.id, o.chosenId!])), [orders]);
 
   const value: StoreCtx = {
     role,
@@ -147,11 +144,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null;
     },
 
-    chosen,
-    choose: async (orderId, personId) => {
-      await supabase.from("orders").update({ chosen_id: personId }).eq("id", orderId);
-      await reload();
-    },
 
     signUp: async ({ name, phone, password, birth }) => {
       const digits = phoneToEmail(phone).split("@")[0];
