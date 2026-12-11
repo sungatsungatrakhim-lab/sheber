@@ -4,11 +4,16 @@ import {
   Car,
   Droplet,
   FileText,
+  HeartPulse,
+  KeyRound,
+  Monitor,
+  PawPrint,
   Paintbrush,
   PartyPopper,
   Scissors,
   Sofa,
   Sparkles,
+  Trees,
   Truck,
   Wrench,
   Zap,
@@ -29,6 +34,11 @@ const icons: Record<string, LucideIcon> = {
   book: BookOpen,
   party: PartyPopper,
   file: FileText,
+  tree: Trees,
+  heart: HeartPulse,
+  monitor: Monitor,
+  paw: PawPrint,
+  key: KeyRound,
 };
 
 export function CategoryIcon({ name, size = 22, className = "" }: { name: string; size?: number; className?: string }) {

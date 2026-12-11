@@ -8,7 +8,7 @@ import { AppShell, Page } from "@/components/AppShell";
 import { LogoMark } from "@/components/Logo";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { OrderCard, ServiceCard } from "@/components/Cards";
-import { DemoNote, SectionTitle } from "@/components/ui";
+import { SectionTitle } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { categories } from "@/data/catalog";
@@ -139,7 +139,6 @@ export default function HomePage() {
           </section>
         )}
 
-        <DemoNote />
       </Page>
     </AppShell>
   );

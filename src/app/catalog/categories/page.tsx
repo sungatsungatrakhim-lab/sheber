@@ -1,6 +1,6 @@
 "use client";
 
-// Все 13 категорий и 145 подкатегорий каталога
+// Все категории и подкатегории каталога (18 и 270)
 
 import Link from "next/link";
 import { useState } from "react";
@@ -20,7 +20,7 @@ export default function CategoriesPage() {
       <BackHeader title={t("cat.allCategories")} fallback="/catalog" />
       <Page className="pt-4">
         <p className="mb-4 text-sm text-muted">
-          {categories.length} · {allSubcategories.length} {t("cat.services145")}
+          {categories.length} {t("cat.categoriesWord")} · {allSubcategories.length} {t("cat.subsWord")}
         </p>
         <div className="grid gap-3 md:grid-cols-2 md:items-start">
           {categories.map((c) => {
