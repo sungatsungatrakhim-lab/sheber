@@ -62,6 +62,8 @@ function Catalog() {
   const [tab, setTab] = useState<Tab>(params.get("tab") === "orders" ? "orders" : "services");
   const [query, setQuery] = useState("");
   const [cats, setCats] = useState<string[]>(params.get("category") ? [params.get("category")!] : []);
+  // Выбранная подкатегория (из «Все категории»): показываем только её
+  const [sub, setSub] = useState<string>(params.get("sub") && findSub(params.get("sub")!) ? params.get("sub")! : "");
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -84,7 +86,7 @@ function Catalog() {
       .toLowerCase();
     return hay.includes(q);
   };
-  const catMatch = (subId: string) => cats.length === 0 || cats.includes(findSub(subId)?.category.id ?? "");
+  const catMatch = (subId: string) => (sub ? subId === sub : cats.length === 0 || cats.includes(findSub(subId)?.category.id ?? ""));
   const districtMatch = (d: { ru: string }) => !filters.district || d.ru.includes(filters.district);
   const priceMatch = (from?: number, to?: number, negotiable?: boolean) => {
     if (filters.onlyNegotiable) return !!negotiable;
@@ -130,7 +132,7 @@ function Catalog() {
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cats, filters, lang, services, orders]);
+  }, [q, cats, sub, filters, lang, services, orders]);
 
   const orderList = useMemo(() => {
     const whenRank: Record<OrderWhen, number> = { urgent: 0, today: 1, tomorrow: 2, "3days": 3, "7days": 4, any: 5 };
@@ -155,14 +157,18 @@ function Catalog() {
         return list.sort((a, b) => b.createdAt - a.createdAt);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cats, filters, lang, services, orders]);
+  }, [q, cats, sub, filters, lang, services, orders]);
 
   const switchTab = (next: Tab) => {
     setTab(next);
     setFilters((f) => ({ ...f, sort: next === "services" ? "recommended" : "new" }));
   };
 
-  const toggleCat = (id: string) => setCats((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleCat = (id: string) => {
+    setSub("");
+    setCats((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+  const subInfo = sub ? findSub(sub) : undefined;
 
   const count = tab === "services" ? serviceList.length : orderList.length;
 
@@ -214,20 +220,20 @@ function Catalog() {
                 key={c.id}
                 onClick={() => toggleCat(c.id)}
                 aria-pressed={on}
-                className={`flex w-[5.5rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center transition ${
+                className={`flex w-[6.75rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-1.5 py-2.5 text-center transition ${
                   on ? "border-brand bg-brand-50" : "border-line bg-white hover:border-brand-200"
                 }`}
               >
                 <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${on ? "bg-brand text-white" : "bg-brand-50 text-brand"}`}>
                   <CategoryIcon name={c.icon} size={20} />
                 </span>
-                <span className="line-clamp-2 text-[11px] font-semibold leading-tight">{tr(c.name)}</span>
+                <span className="line-clamp-3 text-[11px] font-semibold leading-tight">{tr(c.name)}</span>
               </button>
             );
           })}
           <Link
             href="/catalog/categories"
-            className="flex w-[5.5rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-line bg-white p-2.5 text-center hover:border-brand-200"
+            className="flex w-[6.75rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-line bg-white px-1.5 py-2.5 text-center hover:border-brand-200"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand">
               <LayoutGrid size={20} />
@@ -241,7 +247,12 @@ function Catalog() {
           <span className="text-muted">
             {t("cat.found")}: <b className="text-ink">{count}</b>
           </span>
-          {cats.map((id) => {
+          {subInfo && (
+            <button type="button" onClick={() => setSub("")} className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand px-3 py-1 text-left font-semibold text-white">
+              <span className="truncate">{tr(subInfo.sub.name)}</span> <X size={14} className="shrink-0" aria-label={t("common.reset")} />
+            </button>
+          )}
+          {!subInfo && cats.map((id) => {
             const c = categories.find((x) => x.id === id);
             return c ? (
               <button type="button" key={id} onClick={() => toggleCat(id)} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 font-semibold text-brand-dark">

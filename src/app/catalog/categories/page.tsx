@@ -47,7 +47,7 @@ export default function CategoriesPage() {
                   <ul className="border-t border-line">
                     {c.subs.map((s) => (
                       <li key={s.id}>
-                        <Link href={`/catalog?category=${c.id}`} className="block px-5 py-3 text-sm hover:bg-brand-50">
+                        <Link href={`/catalog?category=${c.id}&sub=${s.id}`} className="block px-5 py-3 text-sm hover:bg-brand-50">
                           {tr(s.name)}
                         </Link>
                       </li>
