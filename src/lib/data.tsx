@@ -74,6 +74,7 @@ function mapOrder(r: any, responses: string[]): Order {
     responses,
     responsesCount: r.responses_count,
     chosenId: r.chosen_id ?? undefined,
+    closedAt: r.closed_at ? new Date(r.closed_at).getTime() : undefined,
     status: r.status as ListingStatus,
     rejectReason: r.reject_reason ?? undefined,
     createdAt: new Date(r.created_at).getTime(),

@@ -300,7 +300,7 @@ export function Segmented<T extends string>({
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition ${
+          className={`flex h-10 flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 text-[13px] font-semibold transition sm:gap-1.5 sm:px-3 sm:text-sm ${
             value === o.value ? "bg-brand text-white shadow" : "text-brand-dark hover:bg-brand-100"
           }`}
         >

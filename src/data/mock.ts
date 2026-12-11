@@ -63,6 +63,7 @@ export interface Order {
   responses: string[]; // id мастеров/компаний (видит только заказчик)
   responsesCount?: number;
   chosenId?: string;
+  closedAt?: number; // заказ завершён или отменён
   status?: ListingStatus;
   rejectReason?: string;
   createdAt: number;

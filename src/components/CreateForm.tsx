@@ -156,7 +156,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
           <p className="mt-5 w-full rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
             ⏳ {mode === "order" ? t("create.whereOrder") : t("create.whereService")}
           </p>
-          <Button href={mode === "order" ? "/profile/orders" : "/profile/services?tab=moderation"} className="mt-4 w-full">
+          <Button href={mode === "order" ? "/profile/orders?tab=moderation" : "/profile/services?tab=moderation"} className="mt-4 w-full">
             {mode === "order" ? t("prof.myOrders") : t("prof.myServices")}
           </Button>
           <Button href="/" variant="ghost" className="mt-2 w-full">

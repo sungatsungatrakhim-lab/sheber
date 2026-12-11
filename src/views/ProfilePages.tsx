@@ -334,53 +334,92 @@ function ItemActions({ editHref, onDelete }: { editHref: string; onDelete: () =>
 export function MyOrdersPage() {
   const { t, tr } = useI18n();
   const price = usePriceText();
-  const [tab, setTab] = useState<"active" | "done">("active");
+  const [tab, setTab] = useState<"active" | "moderation" | "done">("active");
+  // После создания заказа открываемся на вкладке «На модерации» (/profile/orders?tab=moderation)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get("tab") === "moderation") setTab("moderation");
+  }, []);
   const { myId } = useStore();
-  const { orders, reload } = useData();
+  const { orders, findPerson, reload } = useData();
   const del = useDelete("orders", reload);
   const mine = orders.filter((o) => o.customerId === myId);
+  // Активные — одобрены и не закрыты; на модерации — ждут проверки или отклонены; завершённые — закрыты
+  const active = mine.filter((o) => o.status === "approved" && !o.closedAt);
+  const moderation = mine.filter((o) => o.status !== "approved" && !o.closedAt);
+  const done = mine.filter((o) => !!o.closedAt);
+  const open = active.length + moderation.filter((o) => o.status === "pending").length; // считаются в лимит 3
+  const list = tab === "active" ? active : tab === "moderation" ? moderation : done;
+  const pendingCount = moderation.filter((o) => o.status === "pending").length;
+
   return (
     <Shell title={t("prof.myOrders")}>
       <Segmented
         value={tab}
         onChange={setTab}
         options={[
-          { value: "active", label: t("common.active"), count: mine.length },
-          { value: "done", label: t("prof.completed") },
+          { value: "active", label: t("common.active"), count: active.length },
+          { value: "moderation", label: t("prof.onCheck"), count: moderation.length },
+          { value: "done", label: t("prof.completed"), count: done.length },
         ]}
       />
-      <Button href="/create/order" variant="outline" className="w-full" disabled={mine.length >= 3}>
-        <Plus size={20} /> {t("prof.addOrder")} ({mine.length}/3)
-      </Button>
-      {tab === "active" ? (
-        <div className="space-y-2">
-          {mine.map((o) => (
-            <Card key={o.id} className="p-2.5">
-            <Link href={`/orders/${o.id}`} className="block">
-              <div className="flex items-center gap-3 p-1.5">
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold">{tr(o.title)}</div>
-                  {o.status !== "approved" && <StatusBadge status={o.status} />}
-                  <div className="text-sm text-muted">
-                    {t("common.city")}, {tr(o.district)}
-                  </div>
-                  <div className="text-sm">
-                    {t("common.budget")}: <b>{price(o.budgetFrom, o.budgetTo, o.negotiable)}</b>
-                  </div>
-                </div>
-                <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-dark">
-                  {o.responses.length > 0 ? `${t("prof.responses")}: ${o.responses.length}` : t("prof.waiting")}
-                </span>
-              </div>
-            </Link>
-            <ItemActions editHref={`/orders/${o.id}/edit`} onDelete={() => del.ask(o.id, o.photoPaths)} />
-            </Card>
-          ))}
-          {mine.length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>}
-        </div>
-      ) : (
-        <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>
+      {tab !== "moderation" && pendingCount > 0 && (
+        <button type="button" onClick={() => setTab("moderation")} className="flex w-full items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left text-amber-900">
+          <Clock size={20} className="shrink-0" />
+          <span className="flex-1 text-sm">
+            <b>
+              {t("prof.onCheck")}: {pendingCount}
+            </b>
+            <span className="block">{t("prof.onCheckSub")}</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0" />
+        </button>
       )}
+      {tab === "moderation" && pendingCount > 0 && (
+        <p className="flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+          <Clock size={18} className="mt-0.5 shrink-0" /> {t("prof.onCheckSub")}
+        </p>
+      )}
+      <Button href="/create/order" variant="outline" className="w-full" disabled={open >= 3}>
+        <Plus size={20} /> {t("prof.addOrder")} ({open}/3)
+      </Button>
+      <div className="space-y-2">
+        {list.map((o) => {
+          const executor = o.chosenId ? findPerson(o.chosenId) : undefined;
+          return (
+            <Card key={o.id} className="p-2.5">
+              <Link href={`/orders/${o.id}`} className="block">
+                <div className="flex items-start gap-3 p-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold leading-snug">{tr(o.title)}</div>
+                    {o.status !== "approved" && <StatusBadge status={o.status} />}
+                    {o.status === "rejected" && o.rejectReason && <div className="mt-1 text-xs text-danger">{o.rejectReason}</div>}
+                    <div className="text-sm text-muted">
+                      {t("common.city")}, {tr(o.district)}
+                    </div>
+                    <div className="text-sm">
+                      {t("common.budget")}: <b>{price(o.budgetFrom, o.budgetTo, o.negotiable)}</b>
+                    </div>
+                    {executor && (
+                      <div className="mt-1 text-sm text-brand-dark">
+                        {t("deal.executor")}: <b>{executor.name}</b>
+                      </div>
+                    )}
+                  </div>
+                  {tab === "active" && !executor && (
+                    <span className="shrink-0 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-dark">
+                      {o.responses.length > 0 ? `${t("prof.responses")}: ${o.responses.length}` : t("prof.waiting")}
+                    </span>
+                  )}
+                </div>
+              </Link>
+              {/* Завершённый заказ не редактируется (ТЗ: закрытый заказ открыть повторно нельзя) */}
+              {tab !== "done" && !executor && <ItemActions editHref={`/orders/${o.id}/edit`} onDelete={() => del.ask(o.id, o.photoPaths)} />}
+            </Card>
+          );
+        })}
+        {list.length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>}
+      </div>
       {del.dialog}
     </Shell>
   );
