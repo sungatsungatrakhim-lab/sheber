@@ -35,7 +35,7 @@ export function ChatView({ id }: { id: string }) {
   const { t, tr, lang } = useI18n();
   const router = useRouter();
   const price = usePriceText();
-  const { myId, ready } = useStore();
+  const { myId, ready, isBlocked } = useStore();
   const { services, orders, findPerson, loading: dataLoading } = useData();
   const { chats, loading: chatsLoading, reload: reloadChats } = useChats();
   const { deals } = useDeals();
@@ -127,7 +127,7 @@ export function ChatView({ id }: { id: string }) {
       .single();
     setSending(false);
     if (err || !data) {
-      setError(t("chat.sendError"));
+      setError(isBlocked ? t("deal.errBlocked") : t("chat.sendError"));
       return;
     }
     setText("");

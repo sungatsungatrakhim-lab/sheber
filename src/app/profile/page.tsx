@@ -32,7 +32,7 @@ import { useStore } from "@/lib/store";
 
 export default function ProfilePage() {
   const { t } = useI18n();
-  const { role, signOut, profile, myId, ready } = useStore();
+  const { role, signOut, profile, myId, ready, isBlocked } = useStore();
   const { findPerson, services, orders } = useData();
   const { incoming } = useDeals();
   const me = myId ? findPerson(myId) : undefined;
@@ -71,6 +71,12 @@ export default function ProfilePage() {
     <AppShell>
       <Page className="max-w-2xl space-y-4 pt-4">
         <h1 className="text-2xl font-extrabold">{t("prof.title")}</h1>
+        {isBlocked && (
+          <div role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-danger">
+            <b>{t("deal.errBlocked")}</b>
+            <span className="block">{t("blocked.sub")}</span>
+          </div>
+        )}
 
         <Link href="/profile/personal" className="block">
           <Card className="flex items-center gap-4 p-4 hover:border-brand-200">

@@ -37,6 +37,7 @@ interface StoreCtx {
   signIn: (phone: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
   ready: boolean;
+  isBlocked: boolean; // аккаунт заблокирован администратором
 }
 
 const Ctx = createContext<StoreCtx | null>(null);
@@ -56,7 +57,7 @@ function authError(message: string) {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { orders, reload } = useData();
   const [session, setSession] = useState<Session | null>(null);
-  const [me, setMe] = useState<{ id: string; name: string; type: Role; isAdmin: boolean } | null>(null);
+  const [me, setMe] = useState<{ id: string; name: string; type: Role; isAdmin: boolean; blocked: boolean } | null>(null);
   const [phone, setPhone] = useState("");
   const [priv, setPriv] = useState({ birthIso: "", email: "", about: "" });
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -71,11 +72,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return;
     }
     const [p, priv, fav] = await Promise.all([
-      supabase.from("profiles").select("id,name,account_type,is_admin").eq("user_id", s.user.id).maybeSingle(),
+      supabase.from("profiles").select("id,name,account_type,is_admin,blocked").eq("user_id", s.user.id).maybeSingle(),
       supabase.rpc("my_private_profile"),
       supabase.from("favorites").select("item_id"),
     ]);
-    if (p.data) setMe({ id: p.data.id, name: p.data.name, type: p.data.account_type, isAdmin: p.data.is_admin });
+    if (p.data) setMe({ id: p.data.id, name: p.data.name, type: p.data.account_type, isAdmin: p.data.is_admin, blocked: p.data.blocked });
     const privRow = Array.isArray(priv.data) ? priv.data[0] : null;
     setPhone(privRow?.phone ?? "");
     setPriv({ birthIso: privRow?.birth_date ?? "", email: privRow?.email ?? "", about: privRow?.about ?? "" });
@@ -128,6 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null;
     },
     ready,
+    isBlocked: !!me?.blocked,
 
     // Выбор тарифа. Пока без оплаты: тариф включается сразу (оплату подключим следующим этапом)
     setRole: async (r) => {

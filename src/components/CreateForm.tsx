@@ -52,7 +52,7 @@ type FormState = {
 export function CreateForm({ mode, initial }: { mode: "order" | "service"; initial?: EditInitial }) {
   const editing = !!initial;
   const { t, tr } = useI18n();
-  const { role, myId } = useStore();
+  const { role, myId, isBlocked } = useStore();
   const { reload } = useData();
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -176,6 +176,11 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
             <Button href="/login" className="mt-4">
               {t("common.login")}
             </Button>
+          </div>
+        ) : isBlocked ? (
+          <div className="rounded-3xl bg-red-50 p-6 text-center text-danger">
+            <p className="font-bold">{t("deal.errBlocked")}</p>
+            <p className="mt-1 text-sm">{t("blocked.sub")}</p>
           </div>
         ) : blocked ? (
           <div className="rounded-3xl bg-brand-50 p-6 text-center">
