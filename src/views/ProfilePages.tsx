@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bell,
   Building2,
@@ -89,10 +90,16 @@ export function PersonalPage() {
       </div>
       <Card className="divide-y divide-line overflow-hidden">
         <ListRow icon={<Phone size={20} />} title={t("prof.phone")} sub={profile.phone} right={<Check size={18} className="text-brand" />} />
-        <ListRow icon={<Mail size={20} />} title="E-mail" sub="—" />
+        <ListRow icon={<Mail size={20} />} title="E-mail" sub={profile.email || "—"} />
         <ListRow icon={<Calendar size={20} />} title={t("auth.birth")} sub={profile.birth || "—"} />
         <ListRow icon={<MapPin size={20} />} title={t("prof.city")} sub={t("common.city")} />
       </Card>
+      {profile.about && (
+        <Card className="p-4">
+          <div className="mb-1 font-bold">{t("prof.about")}</div>
+          <p className="whitespace-pre-wrap text-sm text-muted">{profile.about}</p>
+        </Card>
+      )}
       <Button href="/profile/edit" className="w-full">
         {t("prof.change")}
       </Button>
@@ -103,36 +110,77 @@ export function PersonalPage() {
 // ——— Редактирование профиля ———
 export function EditPage() {
   const { t } = useI18n();
-  const { profile, setName, myId } = useStore();
-  const [name, setNameValue] = useState(profile.name);
-  const [about, setAbout] = useState("");
-  const [saved, setSaved] = useState(false);
+  const router = useRouter();
+  const { profile, updateProfile, ready } = useStore();
+  const [form, setForm] = useState({ name: "", email: "", birthIso: "", about: "" });
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // Подставляем текущие данные, когда профиль загрузился
+  useEffect(() => {
+    if (!ready || loaded || !profile.id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm({ name: profile.name, email: profile.email, birthIso: profile.birthIso, about: profile.about });
+    setLoaded(true);
+  }, [ready, loaded, profile]);
+
+  // Дата рождения не позже, чем 18 лет назад (ТЗ)
+  const maxBirth = (() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 18);
+    return d.toISOString().slice(0, 10);
+  })();
+
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    const err = await updateProfile(form);
+    setBusy(false);
+    if (!err) return router.push("/profile/personal");
+    setError(
+      err.includes("bad_email") ? t("prof.errEmail") : err.includes("too_young") ? t("auth.errAge") : err.includes("bad_name") ? t("prof.errName") : t("create.errSave"),
+    );
+  };
+
   return (
-    <Shell title={t("prof.edit")}>
+    <Shell title={t("prof.edit")} fallback="/profile/personal">
       <div className="flex justify-center py-2">
-        <Avatar name={name || "?"} size={88} />
+        <Avatar name={form.name || "?"} size={88} />
       </div>
       <Field label={t("auth.name")}>
-        <input className={inputCls} value={name} onChange={(e) => setNameValue(e.target.value)} />
+        <input className={inputCls} value={form.name} maxLength={60} autoComplete="name" onChange={(e) => setForm({ ...form, name: e.target.value })} />
       </Field>
-      <Field label={t("prof.surname")}>
-        <input className={inputCls} placeholder="—" />
+      <Field label="E-mail">
+        <input
+          className={inputCls}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="name@mail.kz"
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+        />
+      </Field>
+      <Field label={t("auth.birth")}>
+        <input className={inputCls} type="date" max={maxBirth} min="1900-01-01" value={form.birthIso} onChange={(e) => setForm({ ...form, birthIso: e.target.value })} />
       </Field>
       <Field label={t("prof.city")}>
-        <input className={inputCls} value={t("common.city")} readOnly />
+        <input className={`${inputCls} text-muted`} value={t("common.city")} readOnly />
       </Field>
       <Field label={t("prof.about")}>
-        <textarea className={`${inputCls} h-28 resize-none py-3`} placeholder={t("prof.aboutPh")} value={about} onChange={(e) => setAbout(e.target.value)} />
+        <textarea
+          className={`${inputCls} h-28 resize-none py-3`}
+          maxLength={1000}
+          placeholder={t("prof.aboutPh")}
+          value={form.about}
+          onChange={(e) => setForm({ ...form, about: e.target.value })}
+        />
       </Field>
-      <Button
-        className="w-full"
-        onClick={async () => {
-          if (name.trim()) await setName(name.trim());
-          if (myId && about.trim()) await supabase.from("profiles").update({ about: about.trim() }).eq("id", myId);
-          setSaved(true);
-        }}
-      >
-        {saved ? <Check size={20} /> : null} {t("common.save")}
+      <p className="text-xs text-muted">{t("prof.phoneNote")}</p>
+      {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
+      <Button className="w-full" disabled={busy || !form.name.trim()} onClick={save}>
+        {busy ? t("auth.loading") : t("common.save")}
       </Button>
     </Shell>
   );
@@ -227,7 +275,7 @@ export function MyServicesPage() {
               <Link href={`/services/${s.id}`} className="flex items-center gap-3">
                 <PhotoPlaceholder icon={icon} src={s.photoUrls?.[0]} className="h-16 w-16 shrink-0 rounded-xl" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-bold">{tr(s.title)}</div>
+                  <div className="line-clamp-2 font-bold leading-snug">{tr(s.title)}</div>
                   <div className="text-sm font-semibold text-brand-dark">{price(s.priceFrom, s.priceTo, s.negotiable)}</div>
                   {s.status !== "approved" && <StatusBadge status={s.status} />}
                   {s.status === "rejected" && s.rejectReason && <div className="mt-1 text-xs text-danger">{s.rejectReason}</div>}

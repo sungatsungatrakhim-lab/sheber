@@ -43,7 +43,7 @@ export function ServiceCard({ service }: { service: Service }) {
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-1 pr-1">
         <div className="flex items-start gap-2">
-          <h3 className="line-clamp-2 flex-1 font-bold leading-snug">{tr(service.title)}</h3>
+          <h3 className="line-clamp-3 flex-1 font-bold leading-snug [overflow-wrap:anywhere]">{tr(service.title)}</h3>
           <FavButton id={service.id} className="-mr-1 -mt-1 h-8 w-8" />
         </div>
         {owner && (
@@ -90,7 +90,7 @@ export function OrderCard({ order }: { order: Order }) {
             <NewBadge urgent={order.when === "urgent"} />
             <FavButton id={order.id} className="-mr-1 -mt-1 h-8 w-8" />
           </div>
-          <h3 className="mt-1 line-clamp-1 font-bold">{tr(order.title)}</h3>
+          <h3 className="mt-1 line-clamp-3 font-bold leading-snug [overflow-wrap:anywhere]">{tr(order.title)}</h3>
           <p className="line-clamp-2 text-sm text-muted">{tr(order.description)}</p>
         </div>
       </div>

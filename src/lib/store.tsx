@@ -15,6 +15,9 @@ interface MyProfile {
   name: string;
   phone: string;
   birth: string; // ДД.ММ.ГГГГ
+  birthIso: string; // ГГГГ-ММ-ДД (для поля даты)
+  email: string;
+  about: string;
   isAdmin: boolean;
 }
 
@@ -24,6 +27,7 @@ interface StoreCtx {
   profile: MyProfile;
   myId: string | null;
   setName: (name: string) => Promise<void>;
+  updateProfile: (p: { name: string; email: string; birthIso: string; about: string }) => Promise<string | null>;
   favorites: string[];
   toggleFavorite: (id: string) => void;
   isFavorite: (id: string) => boolean;
@@ -37,7 +41,7 @@ interface StoreCtx {
 
 const Ctx = createContext<StoreCtx | null>(null);
 
-const emptyProfile: MyProfile = { id: "", name: "", phone: "", birth: "", isAdmin: false };
+const emptyProfile: MyProfile = { id: "", name: "", phone: "", birth: "", birthIso: "", email: "", about: "", isAdmin: false };
 
 // Переводим ошибки Supabase в понятные коды для интерфейса
 function authError(message: string) {
@@ -54,7 +58,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [me, setMe] = useState<{ id: string; name: string; type: Role; isAdmin: boolean } | null>(null);
   const [phone, setPhone] = useState("");
-  const [birth, setBirth] = useState("");
+  const [priv, setPriv] = useState({ birthIso: "", email: "", about: "" });
   const [favorites, setFavorites] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -74,7 +78,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (p.data) setMe({ id: p.data.id, name: p.data.name, type: p.data.account_type, isAdmin: p.data.is_admin });
     const privRow = Array.isArray(priv.data) ? priv.data[0] : null;
     setPhone(privRow?.phone ?? "");
-    setBirth(privRow?.birth_date ? privRow.birth_date.split("-").reverse().join(".") : "");
+    setPriv({ birthIso: privRow?.birth_date ?? "", email: privRow?.email ?? "", about: privRow?.about ?? "" });
     setFavorites((fav.data ?? []).map((f) => f.item_id));
     setReady(true);
   }, []);
@@ -101,7 +105,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: StoreCtx = {
     role,
     myId,
-    profile: me ? { id: me.id, name: me.name, phone: formatPhone(phone), birth, isAdmin: me.isAdmin } : emptyProfile,
+    profile: me
+      ? {
+          id: me.id,
+          name: me.name,
+          phone: formatPhone(phone),
+          birth: priv.birthIso ? priv.birthIso.split("-").reverse().join(".") : "",
+          birthIso: priv.birthIso,
+          email: priv.email,
+          about: priv.about,
+          isAdmin: me.isAdmin,
+        }
+      : emptyProfile,
+
+    // Сохранить личные данные одним вызовом: база проверит 18+ и формат e-mail
+    updateProfile: async ({ name, email, birthIso, about }) => {
+      const { error } = await supabase.rpc("update_my_profile", { p_name: name, p_email: email, p_birth: birthIso || null, p_about: about });
+      if (error) return error.message;
+      if (me) setMe({ ...me, name: name.trim() });
+      setPriv({ birthIso: birthIso || priv.birthIso, email: email.trim().toLowerCase(), about: about.trim() });
+      reload();
+      return null;
+    },
     ready,
 
     // Выбор тарифа. Пока без оплаты: тариф включается сразу (оплату подключим следующим этапом)
