@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Ban, BarChart3, Check, Flag, Search, ShieldCheck, Users, X } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Button, Card, PhotoPlaceholder, Segmented, inputCls } from "@/components/ui";
+import { BackHeader, Button, Card, PhotoPlaceholder, Segmented, inputCls } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -29,7 +29,8 @@ export default function AdminPage() {
   if (!ready) return null;
   if (!profile.isAdmin)
     return (
-      <AppShell>
+      <AppShell header={false}>
+        <BackHeader title={t("adm.title")} fallback="/profile" />
         <Page className="max-w-md pt-16 text-center">
           <ShieldCheck size={48} className="mx-auto text-muted" />
           <p className="mt-3 text-muted">{t("adm.noAccess")}</p>
@@ -41,11 +42,9 @@ export default function AdminPage() {
     );
 
   return (
-    <AppShell>
+    <AppShell header={false}>
+      <BackHeader title={t("adm.title")} fallback="/profile" />
       <Page className="max-w-3xl space-y-4 pt-4">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold">
-          <ShieldCheck className="text-brand" /> {t("adm.title")}
-        </h1>
         <Segmented
           value={tab}
           onChange={setTab}

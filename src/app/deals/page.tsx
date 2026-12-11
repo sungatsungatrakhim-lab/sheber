@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Button, Segmented } from "@/components/ui";
+import { BackHeader, Button, Segmented } from "@/components/ui";
 import { DealCard } from "@/components/DealCard";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -33,9 +33,9 @@ export default function DealsPage() {
   const list = groups[tab];
 
   return (
-    <AppShell>
+    <AppShell header={false}>
+      <BackHeader title={t("deal.title")} fallback="/profile" />
       <Page className="max-w-2xl space-y-4 pt-4">
-        <h1 className="text-2xl font-extrabold">{t("deal.title")}</h1>
         {role === "guest" ? (
           <div className="rounded-3xl bg-white p-8 text-center">
             <p className="text-muted">{t("prof.guestSub")}</p>
