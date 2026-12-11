@@ -68,7 +68,7 @@ export default function ChatsPage() {
                   <li key={c.id}>
                     <Link href={`/chats/${c.id}`} className="flex items-center gap-3 p-4 hover:bg-brand-50/60">
                       <div className="relative">
-                        <Avatar name={p.name} size={52} company={p.type === "company"} />
+                        <Avatar name={p.name} size={52} company={p.type === "company"} personId={c.otherId} />
                         {p.online && <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-white bg-brand" />}
                       </div>
                       <div className="min-w-0 flex-1">

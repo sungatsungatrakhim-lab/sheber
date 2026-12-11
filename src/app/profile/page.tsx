@@ -8,6 +8,7 @@ import {
   BarChart3,
   Bell,
   Briefcase,
+  Camera,
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
@@ -73,7 +74,13 @@ export default function ProfilePage() {
 
         <Link href="/profile/personal" className="block">
           <Card className="flex items-center gap-4 p-4 hover:border-brand-200">
-            <Avatar name={profile.name} size={64} company={role === "company"} />
+            <span className="relative shrink-0">
+              <Avatar name={profile.name} size={64} company={role === "company"} personId={profile.id} />
+              {/* значок камеры: фото меняется в «Изменить данные» */}
+              <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-brand text-white">
+                <Camera size={12} />
+              </span>
+            </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1 text-lg font-bold">
                 <span className="truncate">{profile.name}</span>
@@ -105,27 +112,30 @@ export default function ProfilePage() {
                   <div className="font-bold">{role === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
                   <div className="text-sm text-muted">{t("prof.tariffActive")}</div>
                 </div>
-                <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("common.active")}</span>
+                <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>
               </Card>
             </Link>
             <div className={`grid gap-3 ${role === "company" ? "grid-cols-4" : "grid-cols-3"}`}>
               {(role === "company"
                 ? [
-                    [String(myServices), t("prof.services")],
-                    [String(myOrders), t("prof.orders")],
-                    [String(me?.completed ?? 0), t("prof.done")],
-                    [String(me?.reviews ?? 0), t("prof.reviewsCount")],
+                    [String(myServices), t("prof.services"), "/profile/services"],
+                    [String(myOrders), t("prof.orders"), "/profile/orders"],
+                    [String(me?.completed ?? 0), t("prof.done"), "/deals?tab=done"],
+                    [String(me?.reviews ?? 0), t("prof.reviewsCount"), "/deals?tab=done"],
                   ]
                 : [
-                    [String(myServices), t("prof.services")],
-                    [String(myOrders), t("prof.orders")],
-                    [String(me?.completed ?? 0), t("prof.done")],
+                    [String(myServices), t("prof.services"), "/profile/services"],
+                    [String(myOrders), t("prof.orders"), "/profile/orders"],
+                    [String(me?.completed ?? 0), t("prof.done"), "/deals?tab=done"],
                   ]
-              ).map(([n, label]) => (
-                <Card key={label} className="px-1 py-3 text-center">
-                  <div className={`whitespace-nowrap font-extrabold text-brand-dark ${role === "company" ? "text-base sm:text-xl" : "text-xl"}`}>{n}</div>
-                  <div className="text-xs text-muted">{label}</div>
-                </Card>
+              ).map(([n, label, href]) => (
+                // Плитки кликабельные: ведут в свои разделы
+                <Link key={label} href={href} className="block rounded-3xl active:scale-[0.98]">
+                  <Card className="px-1 py-3 text-center transition hover:border-brand-200">
+                    <div className={`whitespace-nowrap font-extrabold text-brand-dark ${role === "company" ? "text-base sm:text-xl" : "text-xl"}`}>{n}</div>
+                    <div className="text-xs text-muted">{label}</div>
+                  </Card>
+                </Link>
               ))}
             </div>
           </>

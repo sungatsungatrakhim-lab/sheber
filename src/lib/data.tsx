@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { supabase, photoUrl } from "./supabase";
 import type { ListingStatus, Order, OrderWhen, Person, Review, Service, ServiceFormat } from "@/data/mock";
 
-const PROFILE_COLS = "id,user_id,name,account_type,rating,reviews_count,years,completed,verified,online,blocked";
+const PROFILE_COLS = "id,user_id,name,account_type,rating,reviews_count,years,completed,verified,online,blocked,avatar_url";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const txt = (ru: string | null, kk: string | null) => ({ ru: ru ?? "", kk: kk || ru || "" });
@@ -27,6 +27,7 @@ function mapPerson(r: any): Person & { userId?: string } {
     verified: r.verified,
     online: r.online,
     blocked: r.blocked,
+    avatarUrl: r.avatar_url ? photoUrl(r.avatar_url) : undefined,
   };
 }
 

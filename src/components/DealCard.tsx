@@ -59,7 +59,7 @@ export function DealCard({ deal, compact = false }: { deal: Deal; compact?: bool
   return (
     <div className="rounded-3xl border border-line bg-white p-4">
       <div className="flex items-start gap-3">
-        {!compact && <Avatar name={other?.name ?? "—"} size={44} company={other?.type === "company"} />}
+        {!compact && <Avatar name={other?.name ?? "—"} size={44} company={other?.type === "company"} personId={other?.id} />}
         <div className="min-w-0 flex-1">
           <Link href={href} className="block truncate font-bold hover:underline">
             {deal.title}

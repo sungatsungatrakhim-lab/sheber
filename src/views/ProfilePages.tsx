@@ -10,6 +10,7 @@ import {
   Building2,
   ClipboardCheck,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
   Crown,
@@ -48,6 +49,7 @@ import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { StatusBadge } from "@/components/StatusBadge";
+import { AvatarUpload } from "@/components/AvatarUpload";
 import { fillTemplate, useNotifications } from "@/lib/notifications";
 import { formatChatTime } from "@/lib/chats";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
@@ -84,7 +86,12 @@ export function PersonalPage() {
   return (
     <Shell title={t("prof.personal")}>
       <div className="flex flex-col items-center py-2 text-center">
-        <Avatar name={profile.name} size={88} company={role === "company"} />
+        <Link href="/profile/edit" aria-label={t("avatar.change")} className="relative">
+          <Avatar name={profile.name} size={88} company={role === "company"} personId={profile.id} />
+          <span className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand text-white">
+            <Camera size={15} />
+          </span>
+        </Link>
         <div className="mt-3 text-xl font-bold">{profile.name}</div>
         <div className="text-muted">{roleLabel}</div>
       </div>
@@ -111,7 +118,7 @@ export function PersonalPage() {
 export function EditPage() {
   const { t } = useI18n();
   const router = useRouter();
-  const { profile, updateProfile, ready } = useStore();
+  const { profile, updateProfile, ready, role } = useStore();
   const [form, setForm] = useState({ name: "", email: "", birthIso: "", about: "" });
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -145,9 +152,7 @@ export function EditPage() {
 
   return (
     <Shell title={t("prof.edit")} fallback="/profile/personal">
-      <div className="flex justify-center py-2">
-        <Avatar name={form.name || "?"} size={88} />
-      </div>
+      <AvatarUpload name={form.name} company={role === "company"} />
       <Field label={t("auth.name")}>
         <input className={inputCls} value={form.name} maxLength={60} autoComplete="name" onChange={(e) => setForm({ ...form, name: e.target.value })} />
       </Field>
@@ -422,7 +427,7 @@ export function SubscriptionManagePage() {
           <div className="font-bold">{current === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
           <div className="text-sm text-muted">{t("prof.tariffActive")}</div>
         </div>
-        <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("common.active")}</span>
+        <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>
       </Card>
       <Card className="flex items-center justify-between gap-3 p-4">
         <div>

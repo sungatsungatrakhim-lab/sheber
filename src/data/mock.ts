@@ -18,6 +18,7 @@ export interface Person {
   online?: boolean;
   phone?: string;
   blocked?: boolean;
+  avatarUrl?: string; // фото профиля из хранилища
 }
 
 export interface Service {

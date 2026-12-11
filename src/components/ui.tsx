@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Crown, Heart, Star, BadgeCheck, Image as Ima
 import type { ReactNode } from "react";
 import { CategoryIcon } from "./CategoryIcon";
 import { useStore } from "@/lib/store";
+import { useData } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
 
 type BtnVariant = "primary" | "outline" | "ghost" | "danger" | "soft";
@@ -78,8 +79,22 @@ export function BackHeader({ title, right, fallback = "/" }: { title?: string; r
   );
 }
 
-export function Avatar({ name, size = 40, company = false }: { name: string; size?: number; company?: boolean }) {
+// Аватар: фото профиля, если есть (по personId или src), иначе первая буква имени
+export function Avatar({ name, size = 40, company = false, personId, src }: { name: string; size?: number; company?: boolean; personId?: string | null; src?: string }) {
+  const { findPerson } = useData();
   const letter = name.replace(/[«»"]/g, "").trim()[0] ?? "?";
+  const photo = src ?? (personId ? findPerson(personId)?.avatarUrl : undefined);
+  if (photo)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photo}
+        alt=""
+        aria-hidden="true"
+        className={`shrink-0 bg-brand-100 object-cover ${company ? "rounded-xl" : "rounded-full"}`}
+        style={{ width: size, height: size }}
+      />
+    );
   return (
     <div
       className={`flex shrink-0 items-center justify-center font-bold ${company ? "rounded-xl bg-brand text-white" : "rounded-full bg-brand-100 text-brand-dark"}`}

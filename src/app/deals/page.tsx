@@ -2,7 +2,7 @@
 
 // Заявки и заказы: входящие запросы мастеру, заказы в работе, завершённые (с отзывами)
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
 import { Button, Segmented } from "@/components/ui";
@@ -18,6 +18,12 @@ export default function DealsPage() {
   const { role } = useStore();
   const { deals } = useDeals();
   const [tab, setTab] = useState<Tab>("new");
+  // /deals?tab=done — сразу «Завершённые» (из плитки «Выполнено» в профиле)
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("tab");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (v === "done" || v === "active") setTab(v);
+  }, []);
 
   const groups: Record<Tab, typeof deals> = {
     new: deals.filter((d) => d.status === "requested"),

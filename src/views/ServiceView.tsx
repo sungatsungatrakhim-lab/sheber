@@ -102,7 +102,7 @@ export function ServiceView({ id }: { id: string }) {
           <Card className="p-4">
             <h2 className="mb-3 font-bold">{owner.type === "company" ? t("card.companyLabel") : t("card.master")}</h2>
             <div className="flex items-center gap-3">
-              <Avatar name={owner.name} size={52} company={owner.type === "company"} />
+              <Avatar name={owner.name} size={52} company={owner.type === "company"} personId={service.ownerId} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1 font-bold">
                   {owner.name} {owner.verified && <Verified />}

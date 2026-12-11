@@ -48,7 +48,7 @@ export function ServiceCard({ service }: { service: Service }) {
         </div>
         {owner && (
           <div className="mt-2 flex items-center gap-2">
-            <Avatar name={owner.name} size={28} company={owner.type === "company"} />
+            <Avatar name={owner.name} size={28} company={owner.type === "company"} personId={service.ownerId} />
             <div className="min-w-0">
               <div className="flex items-center gap-1 truncate text-sm font-semibold">
                 <span className="truncate">{owner.name}</span>

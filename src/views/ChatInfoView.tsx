@@ -42,7 +42,7 @@ export function ChatInfoView({ id }: { id: string }) {
       <BackHeader title={t("chat.info")} fallback={`/chats/${id}`} />
       <Page className="max-w-2xl space-y-4 pt-4">
         <Card className="flex items-center gap-3 p-4">
-          <Avatar name={person.name} size={56} company={person.type === "company"} />
+          <Avatar name={person.name} size={56} company={person.type === "company"} personId={chat.otherId} />
           <div>
             <div className="text-lg font-bold">{person.name}</div>
             {"rating" in person && person.rating !== undefined ? (

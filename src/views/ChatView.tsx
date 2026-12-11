@@ -153,7 +153,7 @@ export function ChatView({ id }: { id: string }) {
           <button type="button" onClick={() => (history.length > 1 ? router.back() : router.push("/chats"))} aria-label={t("common.back")} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-50">
             <ChevronLeft size={24} />
           </button>
-          <Avatar name={person.name} size={40} company={person.type === "company"} />
+          <Avatar name={person.name} size={40} company={person.type === "company"} personId={chat.otherId} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-bold">{person.name}</div>
             {ref && <div className="truncate text-xs text-muted">{tr(ref.title)}</div>}

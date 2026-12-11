@@ -99,7 +99,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
                 </Link>
               ) : (
                 <Link href="/profile" aria-label={t("nav.profile")}>
-                  <Avatar name={profile.name} size={38} company={role === "company"} />
+                  <Avatar name={profile.name} size={38} company={role === "company"} personId={profile.id} />
                 </Link>
               )}
             </div>

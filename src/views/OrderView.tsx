@@ -110,7 +110,7 @@ export function OrderView({ id }: { id: string }) {
             <Card className="p-4">
               <h2 className="mb-3 font-bold">{t("card.customer")}</h2>
               <div className="flex items-center gap-3">
-                <Avatar name={customer.name} size={48} />
+                <Avatar name={customer.name} size={48} personId={order.customerId} />
                 <div>
                   <div className="font-bold">{customer.name}</div>
                   <div className="text-sm text-muted">{t("card.userSince")}</div>
@@ -192,7 +192,7 @@ export function ResponderRow({ personId, orderId }: { personId: string; orderId:
   const someoneActive = deals.some((d) => d.kind === "order" && d.refId === orderId && isActive(d));
   return (
     <Card className="flex flex-wrap items-center gap-3 p-3">
-      <Avatar name={p.name} size={48} company={p.type === "company"} />
+      <Avatar name={p.name} size={48} company={p.type === "company"} personId={p.id} />
       <div className="min-w-0 flex-1">
         <div className="truncate font-bold">{p.name}</div>
         <Rating rating={p.rating} reviews={p.reviews} small />
