@@ -11,8 +11,8 @@ export function OnbLayout({ children, step, back = true }: { children: ReactNode
   const router = useRouter();
   const { t } = useI18n();
   return (
-    <div className="flex min-h-screen justify-center bg-gradient-to-b from-brand-50 via-white to-white md:items-center md:py-10">
-      <div className="flex w-full max-w-md flex-col px-5 pb-8 pt-4 md:rounded-[2rem] md:border md:border-line md:bg-white md:shadow-xl">
+    <div className="flex min-h-dvh justify-center bg-gradient-to-b from-brand-50 via-white to-white md:items-center md:py-10">
+      <div className="flex w-full min-w-0 max-w-md flex-col px-5 pb-6 pt-2 md:rounded-[2rem] md:border md:border-line md:bg-white md:shadow-xl">
         <div className="flex h-12 items-center">
           {back && (
             <button type="button"

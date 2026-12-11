@@ -102,12 +102,12 @@ export default function HomePage() {
               <Link
                 key={c.id}
                 href={`/catalog?category=${c.id}`}
-                className="flex w-24 shrink-0 flex-col items-center gap-2 rounded-2xl border border-line bg-white p-3 text-center hover:border-brand-200"
+                className="flex w-[7.25rem] shrink-0 flex-col items-center gap-2 rounded-2xl border border-line bg-white px-2 py-3 text-center hover:border-brand-200"
               >
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand">
                   <CategoryIcon name={c.icon} />
                 </span>
-                <span className="line-clamp-2 text-xs font-semibold leading-tight">{tr(c.name)}</span>
+                <span className="line-clamp-3 text-[12px] font-semibold leading-tight [hyphens:auto]">{tr(c.name)}</span>
               </Link>
             ))}
           </div>

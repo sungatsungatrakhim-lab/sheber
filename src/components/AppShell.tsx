@@ -13,6 +13,7 @@ import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { useChats } from "@/lib/chats";
 import { useDeals } from "@/lib/deals";
+import { useNotifications } from "@/lib/notifications";
 
 const navItems: { href: string; key: DictKey; icon: typeof Home }[] = [
   { href: "/", key: "nav.home", icon: Home },
@@ -31,6 +32,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
   const { role, profile } = useStore();
   const { unreadTotal } = useChats();
   const { incoming } = useDeals();
+  const { unread: unreadNtf } = useNotifications();
   const unread = role === "guest" ? 0 : unreadTotal;
 
   return (
@@ -82,7 +84,11 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
                 className="relative flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50"
               >
                 <Bell size={22} />
-                {role !== "guest" && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-danger" />}
+                {role !== "guest" && unreadNtf > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-danger px-1 text-[10px] font-bold text-white">
+                    {unreadNtf > 9 ? "9+" : unreadNtf}
+                  </span>
+                )}
               </Link>
               {role === "guest" ? (
                 <Link

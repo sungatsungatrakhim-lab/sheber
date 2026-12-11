@@ -152,7 +152,7 @@ export function ServiceView({ id }: { id: string }) {
 
           {/* Кнопки действий */}
           {!isMine && (
-          <div className="sticky bottom-20 z-20 grid grid-cols-2 gap-2 rounded-3xl bg-white/90 p-2 backdrop-blur md:bottom-4">
+          <div className="above-nav sticky z-20 -mx-4 grid grid-cols-2 gap-2 border-t border-line bg-white px-4 py-2.5 md:mx-0 md:rounded-3xl md:border">
             <OrderServiceButton serviceId={service.id} />
             <WriteButton
               kind="service"

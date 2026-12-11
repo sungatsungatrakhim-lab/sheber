@@ -6,6 +6,7 @@ import { StoreProvider } from "@/lib/store";
 import { DataProvider } from "@/lib/data";
 import { ChatsProvider } from "@/lib/chats";
 import { DealsProvider } from "@/lib/deals";
+import { NotificationsProvider } from "@/lib/notifications";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
@@ -13,7 +14,9 @@ export function Providers({ children }: { children: ReactNode }) {
       <DataProvider>
         <StoreProvider>
           <ChatsProvider>
-            <DealsProvider>{children}</DealsProvider>
+            <DealsProvider>
+              <NotificationsProvider>{children}</NotificationsProvider>
+            </DealsProvider>
           </ChatsProvider>
         </StoreProvider>
       </DataProvider>

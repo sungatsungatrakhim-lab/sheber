@@ -5,7 +5,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Bell,
   Building2,
+  ClipboardCheck,
   Calendar,
   Check,
   CheckCircle2,
@@ -29,20 +31,24 @@ import {
   Phone,
   Plus,
   Shield,
+  Star,
   ShieldCheck,
   Upload,
   User,
+  XCircle,
 } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, BackHeader, Button, Card, Field, ListRow, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
 import { OrderCard, ServiceCard, usePriceText } from "@/components/Cards";
 import { LanguagePicker } from "@/components/LanguagePicker";
-import { useI18n, type DictKey } from "@/lib/i18n";
+import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { StatusBadge } from "@/components/StatusBadge";
+import { fillTemplate, useNotifications } from "@/lib/notifications";
+import { formatChatTime } from "@/lib/chats";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
 
 function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
@@ -617,20 +623,51 @@ export function LanguageSettingsPage() {
 
 // ——— Уведомления (колокольчик) ———
 export function NotificationsFeedPage() {
-  const { t, tr } = useI18n();
-  const items = [
-    { icon: MessageCircle, text: { ru: "Азамат К. ответил вам в чате", kk: "Азамат К. сізге чатта жауап берді" }, time: "10:24", href: "/chats/c1" },
-    { icon: User, text: { ru: "3 новых отклика на заказ «Ремонт ванной комнаты»", kk: "«Жуынатын бөлмені жөндеу» тапсырысына 3 жаңа жауап" }, time: "09:10", href: "/orders/o3/responses" },
-    { icon: Crown, text: { ru: "Подписка «Мастер» активна до 21 января", kk: "«Шебер» жазылымы 21 қаңтарға дейін белсенді" }, time: { ru: "Вчера", kk: "Кеше" }, href: "/profile/subscription" },
-    { icon: CheckCircle2, text: { ru: "Объявление прошло модерацию и опубликовано", kk: "Жарнама модерациядан өтіп, жарияланды" }, time: { ru: "Вчера", kk: "Кеше" }, href: "/profile/services" },
-  ];
+  const { t, lang } = useI18n();
+  const { items, markAllRead } = useNotifications();
+  const icons: Record<string, typeof MessageCircle> = {
+    message: MessageCircle,
+    response: User,
+    deal_request: ClipboardCheck,
+    deal_accepted: CheckCircle2,
+    deal_declined: XCircle,
+    deal_completed: CheckCircle2,
+    deal_completed_client: Star,
+    deal_cancelled: XCircle,
+    listing_approved: CheckCircle2,
+    listing_rejected: XCircle,
+    review: Star,
+  };
+  // Открыли экран — всё прочитано (с небольшой задержкой, чтобы новые успели подсветиться)
+  useEffect(() => {
+    const timer = setTimeout(() => markAllRead(), 1500);
+    return () => clearTimeout(timer);
+  }, [markAllRead]);
+
+  const when = (iso: string) => formatChatTime(new Date(iso).getTime(), lang);
+
   return (
     <Shell title={t("n.title")} fallback="/">
-      <Card className="divide-y divide-line overflow-hidden">
-        {items.map(({ icon: Icon, text, time, href }, i) => (
-          <ListRow key={i} icon={<Icon size={20} />} title={tr(text)} sub={typeof time === "string" ? time : tr(time)} href={href} />
-        ))}
-      </Card>
+      {items.length === 0 ? (
+        <div className="rounded-3xl bg-white p-8 text-center">
+          <Bell size={44} className="mx-auto text-brand" />
+          <p className="mt-3 font-semibold">{t("n.empty")}</p>
+          <p className="mt-1 text-sm text-muted">{t("n.emptySub")}</p>
+        </div>
+      ) : (
+        <Card className="divide-y divide-line overflow-hidden">
+          {items.map((n) => {
+            const Icon = icons[n.kind] ?? Bell;
+            const key = `n.${n.kind}` as DictKey;
+            const text = fillTemplate(hasKey(key) ? t(key) : t("n.unknown"), n.params);
+            return (
+              <div key={n.id} className={n.readAt ? "" : "bg-brand-50/60"}>
+                <ListRow icon={<Icon size={20} />} title={text} sub={when(n.createdAt)} href={n.link ?? undefined} />
+              </div>
+            );
+          })}
+        </Card>
+      )}
     </Shell>
   );
 }

@@ -120,7 +120,7 @@ export function OrderView({ id }: { id: string }) {
           )}
 
           {!isMine && (
-            <div className="sticky bottom-20 z-20 rounded-3xl bg-white/90 p-2 backdrop-blur md:bottom-4">
+            <div className="above-nav sticky z-20 -mx-4 border-t border-line bg-white px-4 py-2.5 md:mx-0 md:rounded-3xl md:border">
               {role === "guest" ? (
                 <Link href="/login" className="flex h-13 items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark">
                   <MessageCircle size={20} /> {t("card.respondOrder")}

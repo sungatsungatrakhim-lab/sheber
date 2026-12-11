@@ -44,3 +44,30 @@ body {
     padding-bottom: 40px;
   }
 }
+
+/* iPhone: поле даты по умолчанию шире экрана и даёт горизонтальную прокрутку */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+/* Страховка: страница никогда не прокручивается вбок */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Панель «Заказать / Написать / Позвонить» стоит вплотную над нижним меню */
+.above-nav {
+  bottom: calc(64px + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .above-nav {
+    bottom: 16px;
+  }
+}
