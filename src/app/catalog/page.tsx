@@ -2,7 +2,7 @@
 
 // Каталог: две вкладки «Услуги» и «Заказы», поиск, категории, фильтры и сортировка
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { LayoutGrid, Search, SlidersHorizontal, X } from "lucide-react";
@@ -168,7 +168,9 @@ function Catalog() {
     setSub("");
     setCats((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
-  const subInfo = sub ? findSub(sub) : undefined;
+  useEffect(() => {
+    if (sub) document.getElementById(`sub-${sub}`)?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [sub]);
 
   const count = tab === "services" ? serviceList.length : orderList.length;
 
@@ -242,17 +244,49 @@ function Catalog() {
           </Link>
         </div>
 
+        {/* Подкатегории выбранной категории — сузить поиск одним нажатием */}
+        {cats.length === 1 && (() => {
+          const cat = categories.find((c) => c.id === cats[0]);
+          if (!cat) return null;
+          const list = tab === "services" ? services : orders;
+          const counts: Record<string, number> = {};
+          for (const x of list) counts[x.subId] = (counts[x.subId] ?? 0) + 1;
+          const chip = (on: boolean) =>
+            `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
+              on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand-200"
+            }`;
+          return (
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={tr(cat.name)}>
+              <button type="button" onClick={() => setSub("")} aria-pressed={!sub} className={chip(!sub)}>
+                {t("cat.allInCategory")}
+              </button>
+              {cat.subs.map((x) => (
+                <button
+                  type="button"
+                  key={x.id}
+                  id={`sub-${x.id}`}
+                  onClick={() => setSub(sub === x.id ? "" : x.id)}
+                  aria-pressed={sub === x.id}
+                  className={chip(sub === x.id)}
+                >
+                  {tr(x.name)}
+                  {counts[x.id] ? (
+                    <span className={`rounded-full px-1.5 text-xs ${sub === x.id ? "bg-white/25" : "bg-brand-50 text-brand-dark"}`}>{counts[x.id]}</span>
+                  ) : null}
+                </button>
+              ))}
+              {/* отступ в конце ряда: последняя кнопка не прилипает к краю */}
+              <span aria-hidden="true" className="w-1 shrink-0" />
+            </div>
+          );
+        })()}
+
         {/* Активные категории + сортировка */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">
             {t("cat.found")}: <b className="text-ink">{count}</b>
           </span>
-          {subInfo && (
-            <button type="button" onClick={() => setSub("")} className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand px-3 py-1 text-left font-semibold text-white">
-              <span className="truncate">{tr(subInfo.sub.name)}</span> <X size={14} className="shrink-0" aria-label={t("common.reset")} />
-            </button>
-          )}
-          {!subInfo && cats.map((id) => {
+          {cats.length > 1 && cats.map((id) => {
             const c = categories.find((x) => x.id === id);
             return c ? (
               <button type="button" key={id} onClick={() => toggleCat(id)} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 font-semibold text-brand-dark">
