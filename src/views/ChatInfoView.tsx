@@ -10,6 +10,7 @@ import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, BackHeader, Card, ListRow, Rating } from "@/components/ui";
 import { LoadingPage } from "@/components/Loading";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
+import { ReportButton } from "@/components/ReportButton";
 import { useI18n } from "@/lib/i18n";
 import { useData } from "@/lib/data";
 import { useChats } from "@/lib/chats";
@@ -59,6 +60,7 @@ export function ChatInfoView({ id }: { id: string }) {
         <Card className="divide-y divide-line overflow-hidden">
           <ListRow icon={<Trash2 size={20} />} title={t("chat.delete")} onClick={() => setAsk(true)} danger />
         </Card>
+        <ReportButton kind="user" targetId={chat.otherId} />
       </Page>
       <ConfirmDelete open={ask} busy={busy} title={t("chat.deleteQ")} sub={t("chat.deleteSub")} onCancel={() => setAsk(false)} onConfirm={remove} />
     </AppShell>

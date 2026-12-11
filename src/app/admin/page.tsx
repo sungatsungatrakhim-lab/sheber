@@ -1,0 +1,391 @@
+"use client";
+
+// Админ-панель (простая версия для первой версии сайта):
+// модерация объявлений, жалобы, пользователи (поиск, блокировка, проверенный), статистика.
+// Все действия выполняют функции базы admin_*: они сами проверяют, что вы администратор,
+// и записывают действие в журнал admin_log.
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { BadgeCheck, Ban, BarChart3, Check, Flag, Search, ShieldCheck, Users, X } from "lucide-react";
+import { AppShell, Page } from "@/components/AppShell";
+import { Button, Card, PhotoPlaceholder, Segmented, inputCls } from "@/components/ui";
+import { usePriceText } from "@/components/Cards";
+import { useI18n } from "@/lib/i18n";
+import { useStore } from "@/lib/store";
+import { useData } from "@/lib/data";
+import { supabase, formatPhone } from "@/lib/supabase";
+import { findSub } from "@/data/catalog";
+
+type Tab = "moderation" | "reports" | "users" | "stats";
+
+export default function AdminPage() {
+  const { t } = useI18n();
+  const { profile, ready } = useStore();
+  const [tab, setTab] = useState<Tab>("moderation");
+  const { services, orders } = useData();
+  const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
+
+  if (!ready) return null;
+  if (!profile.isAdmin)
+    return (
+      <AppShell>
+        <Page className="max-w-md pt-16 text-center">
+          <ShieldCheck size={48} className="mx-auto text-muted" />
+          <p className="mt-3 text-muted">{t("adm.noAccess")}</p>
+          <Button href="/" className="mt-5">
+            {t("create.toHome")}
+          </Button>
+        </Page>
+      </AppShell>
+    );
+
+  return (
+    <AppShell>
+      <Page className="max-w-3xl space-y-4 pt-4">
+        <h1 className="flex items-center gap-2 text-2xl font-extrabold">
+          <ShieldCheck className="text-brand" /> {t("adm.title")}
+        </h1>
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "moderation", label: t("adm.tabModeration"), count: pending },
+            { value: "reports", label: t("adm.tabReports") },
+            { value: "users", label: t("adm.tabUsers") },
+            { value: "stats", label: t("adm.tabStats") },
+          ]}
+        />
+        {tab === "moderation" && <Moderation />}
+        {tab === "reports" && <Reports />}
+        {tab === "users" && <UsersTab />}
+        {tab === "stats" && <Stats />}
+      </Page>
+    </AppShell>
+  );
+}
+
+/* ---------- Модерация ---------- */
+
+function Moderation() {
+  const { t } = useI18n();
+  const { services, orders } = useData();
+  const items = [
+    ...services.filter((s) => s.status === "pending").map((s) => ({ kind: "service" as const, item: s })),
+    ...orders.filter((o) => o.status === "pending").map((o) => ({ kind: "order" as const, item: o })),
+  ].sort((a, b) => a.item.createdAt - b.item.createdAt); // сначала старые — по очереди
+
+  if (items.length === 0) return <Empty icon={<Check size={40} />} text={t("adm.noPending")} />;
+  return (
+    <div className="space-y-3">
+      {items.map(({ kind, item }) => (
+        <ModerationCard key={item.id} kind={kind} item={item} />
+      ))}
+    </div>
+  );
+}
+
+function ModerationCard({ kind, item }: { kind: "service" | "order"; item: ReturnType<typeof useData>["services"][number] | ReturnType<typeof useData>["orders"][number] }) {
+  const { t, tr } = useI18n();
+  const { findPerson, reload } = useData();
+  const price = usePriceText();
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const isService = kind === "service";
+  const ownerId = "ownerId" in item ? item.ownerId : item.customerId;
+  const owner = findPerson(ownerId);
+  const found = findSub(item.subId);
+  const priceText = "ownerId" in item ? price(item.priceFrom, item.priceTo, item.negotiable) : price(item.budgetFrom, item.budgetTo, item.negotiable);
+  const reasons = [t("adm.r1"), t("adm.r2"), t("adm.r3"), t("adm.r4")];
+
+  const act = async (approve: boolean) => {
+    setBusy(true);
+    setError("");
+    const { error: err } = await supabase.rpc("admin_moderate", { p_kind: kind, p_id: item.id, p_approve: approve, p_reason: approve ? null : reason });
+    setBusy(false);
+    if (err) setError(err.message.includes("reason_required") ? t("adm.needReason") : t("deal.errGeneric"));
+    else reload();
+  };
+
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex gap-3">
+        <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={item.photoUrls?.[0]} photos={item.photos} className="h-20 w-20 shrink-0 rounded-xl" />
+        <div className="min-w-0 flex-1">
+          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${isService ? "bg-brand-50 text-brand-dark" : "bg-blue-50 text-blue-800"}`}>
+            {isService ? t("adm.service") : t("adm.order")}
+          </span>
+          <Link href={isService ? `/services/${item.id}` : `/orders/${item.id}`} className="mt-1 block font-bold hover:underline">
+            {tr(item.title)}
+          </Link>
+          <div className="text-sm text-muted">{found ? `${tr(found.category.name)} → ${tr(found.sub.name)}` : item.subId}</div>
+          <div className="text-sm font-semibold text-brand-dark">{priceText}</div>
+          <div className="text-xs text-muted">
+            {owner?.name ?? "—"} · {tr(item.district)}
+          </div>
+        </div>
+      </div>
+      <p className="line-clamp-4 rounded-xl bg-page p-3 text-sm">{tr(item.description)}</p>
+      {item.photoUrls && item.photoUrls.length > 1 && (
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+          {item.photoUrls.map((u) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" /></a>
+          ))}
+        </div>
+      )}
+
+      {!rejecting ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Button size="md" disabled={busy} onClick={() => act(true)}>
+            <Check size={18} /> {t("adm.approve")}
+          </Button>
+          <Button size="md" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>
+            <X size={18} /> {t("adm.reject")}
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-2 rounded-2xl bg-red-50 p-3">
+          <p className="text-sm font-semibold text-danger">{t("adm.reasonTitle")}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {reasons.map((r) => (
+              <button type="button" key={r} onClick={() => setReason(r)} className={`rounded-full px-3 py-1 text-xs font-semibold ${reason === r ? "bg-danger text-white" : "bg-white text-ink"}`}>
+                {r}
+              </button>
+            ))}
+          </div>
+          <input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("adm.reasonPh")} maxLength={300} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="md" variant="danger" disabled={busy || !reason.trim()} onClick={() => act(false)}>
+              {t("adm.rejectConfirm")}
+            </Button>
+            <Button size="md" variant="ghost" onClick={() => setRejecting(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {error && <p className="text-center text-sm text-danger">{error}</p>}
+    </Card>
+  );
+}
+
+/* ---------- Жалобы ---------- */
+
+interface Report {
+  id: string;
+  reporter_id: string;
+  target_kind: "service" | "order" | "user";
+  target_id: string;
+  reason: string;
+  status: "new" | "resolved";
+  created_at: string;
+}
+
+function Reports() {
+  const { t, tr } = useI18n();
+  const { findPerson, services, orders } = useData();
+  const [list, setList] = useState<Report[] | null>(null);
+  const [showResolved, setShowResolved] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("reports").select("*").order("created_at", { ascending: false }).limit(200);
+    setList((data as Report[]) ?? []);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  const resolve = async (id: string) => {
+    await supabase.rpc("admin_resolve_report", { p_id: id });
+    load();
+  };
+
+  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  const shown = list.filter((r) => (showResolved ? r.status === "resolved" : r.status === "new"));
+
+  const targetLabel = (r: Report) => {
+    if (r.target_kind === "user") return { title: findPerson(r.target_id)?.name ?? "—", href: null as string | null };
+    const item = r.target_kind === "service" ? services.find((s) => s.id === r.target_id) : orders.find((o) => o.id === r.target_id);
+    return { title: item ? tr(item.title) : t("adm.deleted"), href: item ? `/${r.target_kind === "service" ? "services" : "orders"}/${r.target_id}` : null };
+  };
+
+  return (
+    <div className="space-y-3">
+      <Segmented
+        value={showResolved ? "resolved" : "new"}
+        onChange={(v) => setShowResolved(v === "resolved")}
+        options={[
+          { value: "new", label: t("adm.repNew"), count: list.filter((r) => r.status === "new").length },
+          { value: "resolved", label: t("adm.repResolved") },
+        ]}
+      />
+      {shown.length === 0 && <Empty icon={<Flag size={40} />} text={t("adm.noReports")} />}
+      {shown.map((r) => {
+        const target = targetLabel(r);
+        const kindLabel = r.target_kind === "service" ? t("adm.service") : r.target_kind === "order" ? t("adm.order") : t("adm.user");
+        return (
+          <Card key={r.id} className="space-y-2 p-4">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted">
+              <span className="rounded-full bg-red-50 px-2 py-0.5 font-bold text-danger">{kindLabel}</span>
+              <span>{new Date(r.created_at).toLocaleString("ru-RU")}</span>
+            </div>
+            {target.href ? (
+              <Link href={target.href} className="block font-bold hover:underline">
+                {target.title}
+              </Link>
+            ) : (
+              <div className="font-bold">{target.title}</div>
+            )}
+            <p className="rounded-xl bg-page p-3 text-sm">«{r.reason}»</p>
+            <div className="text-xs text-muted">
+              {t("adm.from")}: {findPerson(r.reporter_id)?.name ?? "—"}
+            </div>
+            {r.status === "new" && (
+              <Button size="sm" variant="outline" onClick={() => resolve(r.id)}>
+                <Check size={16} /> {t("adm.markResolved")}
+              </Button>
+            )}
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Пользователи ---------- */
+
+interface AdminUser {
+  id: string;
+  name: string;
+  account_type: "user" | "master" | "company";
+  phone: string | null;
+  verified: boolean;
+  blocked: boolean;
+  is_admin: boolean;
+  created_at: string;
+  services: number;
+  orders: number;
+  reports: number;
+}
+
+function UsersTab() {
+  const { t } = useI18n();
+  const { reload } = useData();
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<AdminUser[] | null>(null);
+  const [busyId, setBusyId] = useState("");
+
+  const load = useCallback(async (search: string) => {
+    const { data } = await supabase.rpc("admin_users", { p_search: search });
+    setList((data as AdminUser[]) ?? []);
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(() => load(q), 300);
+    return () => clearTimeout(timer);
+  }, [q, load]);
+
+  const set = async (id: string, args: { p_blocked?: boolean; p_verified?: boolean }) => {
+    setBusyId(id);
+    await supabase.rpc("admin_set_user", { p_id: id, p_blocked: args.p_blocked ?? null, p_verified: args.p_verified ?? null });
+    await load(q);
+    reload();
+    setBusyId("");
+  };
+
+  const typeLabel = { user: t("deal.client"), master: t("adm.master"), company: t("adm.company") };
+
+  return (
+    <div className="space-y-3">
+      <label className="relative block">
+        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
+        <input className={`${inputCls} pl-11`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("adm.searchPh")} />
+      </label>
+      {!list && <p className="text-center text-muted">{t("common.loading")}</p>}
+      {list?.length === 0 && <Empty icon={<Users size={40} />} text={t("deal.empty")} />}
+      {list?.map((u) => (
+        <Card key={u.id} className={`space-y-2 p-4 ${u.blocked ? "border-red-200 bg-red-50/40" : ""}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 font-bold">
+                {u.name}
+                {u.verified && <BadgeCheck size={16} className="text-brand" />}
+                {u.is_admin && <ShieldCheck size={16} className="text-brand" />}
+              </div>
+              <div className="text-sm text-muted">
+                {typeLabel[u.account_type]} · {u.phone ? formatPhone(u.phone) : "—"}
+              </div>
+              <div className="text-xs text-muted">
+                {t("adm.since")} {new Date(u.created_at).toLocaleDateString("ru-RU")} · {t("adm.servicesShort")}: {u.services} · {t("adm.ordersShort")}: {u.orders}
+                {u.reports > 0 && <span className="font-bold text-danger"> · {t("adm.tabReports")}: {u.reports}</span>}
+              </div>
+            </div>
+            {u.blocked && <span className="shrink-0 rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">{t("adm.blocked")}</span>}
+          </div>
+          {!u.is_admin && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="sm" variant={u.blocked ? "outline" : "danger"} disabled={busyId === u.id} onClick={() => set(u.id, { p_blocked: !u.blocked })}>
+                <Ban size={15} /> {u.blocked ? t("adm.unblock") : t("adm.block")}
+              </Button>
+              {u.account_type !== "user" && (
+                <Button size="sm" variant="outline" disabled={busyId === u.id} onClick={() => set(u.id, { p_verified: !u.verified })}>
+                  <BadgeCheck size={15} /> {u.verified ? t("adm.unverify") : t("adm.verify")}
+                </Button>
+              )}
+            </div>
+          )}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Статистика ---------- */
+
+function Stats() {
+  const { t } = useI18n();
+  const [s, setS] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    supabase.rpc("admin_stats").then(({ data }) => setS(data as Record<string, number>));
+  }, []);
+  if (!s) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  const rows: [string, number, boolean?][] = [
+    [t("adm.stUsers"), s.users],
+    [t("adm.stUsersWeek"), s.users_week],
+    [t("adm.stMasters"), s.masters],
+    [t("adm.stServices"), s.services],
+    [t("adm.stOrders"), s.orders],
+    [t("adm.stPending"), s.pending, s.pending > 0],
+    [t("adm.stReports"), s.reports, s.reports > 0],
+    [t("adm.stDealsActive"), s.deals_active],
+    [t("adm.stDealsDone"), s.deals_done],
+    [t("adm.stMessages"), s.messages_today],
+    [t("adm.stBlocked"), s.blocked],
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {rows.map(([label, value, warn]) => (
+        <Card key={label} className={`p-4 ${warn ? "border-amber-200 bg-amber-50" : ""}`}>
+          <div className="text-3xl font-extrabold">{value}</div>
+          <div className="mt-1 text-sm text-muted">{label}</div>
+        </Card>
+      ))}
+      <p className="col-span-full flex items-center gap-1.5 text-xs text-muted">
+        <BarChart3 size={14} /> {t("adm.stNote")}
+      </p>
+    </div>
+  );
+}
+
+function Empty({ icon, text }: { icon: React.ReactNode; text: string }) {
+  return (
+    <div className="rounded-3xl bg-white p-10 text-center text-muted">
+      <div className="mx-auto mb-2 flex justify-center text-brand">{icon}</div>
+      {text}
+    </div>
+  );
+}

@@ -18,6 +18,7 @@ import { RejectNote, StatusBadge } from "@/components/StatusBadge";
 import { WriteButton } from "@/components/WriteButton";
 import { dealErrorKey, isActive, useDeals } from "@/lib/deals";
 import { DealCard } from "@/components/DealCard";
+import { ReportButton } from "@/components/ReportButton";
 import { useState } from "react";
 
 export function OrderView({ id }: { id: string }) {
@@ -161,6 +162,7 @@ export function OrderView({ id }: { id: string }) {
               )}
             </div>
           )}
+          {!isMine && <ReportButton kind="order" targetId={order.id} className="pt-2" />}
         </div>
       </Page>
     </AppShell>

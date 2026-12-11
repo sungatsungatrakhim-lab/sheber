@@ -18,6 +18,7 @@ import {
   LifeBuoy,
   LogOut,
   Settings,
+  ShieldCheck,
   User,
 } from "lucide-react";
 import Link from "next/link";
@@ -133,6 +134,7 @@ export default function ProfilePage() {
         <Card className="divide-y divide-line overflow-hidden">
           {role === "company" && <ListRow icon={<FileText size={20} />} title={t("prof.documents")} href="/profile/documents" />}
           {isPro && <ListRow icon={<Briefcase size={20} />} title={t("prof.myServices")} href="/profile/services" />}
+          {profile.isAdmin && <ListRow icon={<ShieldCheck size={20} />} title={t("adm.title")} href="/admin" />}
           <ListRow
             icon={<ClipboardCheck size={20} />}
             title={t("deal.title")}

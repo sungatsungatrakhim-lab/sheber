@@ -14,6 +14,7 @@ import { findSub } from "@/data/catalog";
 import type { Person } from "@/data/mock";
 import { WriteButton } from "@/components/WriteButton";
 import { OrderServiceButton } from "@/components/OrderServiceButton";
+import { ReportButton } from "@/components/ReportButton";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { LoadingPage } from "@/components/Loading";
@@ -172,6 +173,7 @@ export function ServiceView({ id }: { id: string }) {
           </div>
           )}
           {role === "guest" && <p className="text-center text-sm text-muted">{t("card.needLogin")}</p>}
+          {!isMine && <ReportButton kind="service" targetId={service.id} className="pt-2" />}
         </div>
       </Page>
     </AppShell>

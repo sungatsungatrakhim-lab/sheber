@@ -278,14 +278,14 @@ export function Segmented<T extends string>({
   options: { value: T; label: string; count?: number }[];
 }) {
   return (
-    <div className="flex gap-1 rounded-2xl bg-brand-50 p-1" role="tablist">
+    <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-brand-50 p-1" role="tablist">
       {options.map((o) => (
         <button type="button"
           key={o.value}
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition ${
+          className={`flex h-10 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition ${
             value === o.value ? "bg-brand text-white shadow" : "text-brand-dark hover:bg-brand-100"
           }`}
         >
