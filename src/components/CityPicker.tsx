@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Globe2, LocateFixed, MapPin, Search, X } from "lucide-react";
-import { cities, findCity, nearestCity } from "@/data/cities";
+import { cities, findCity, nearestCity, TOP_CITIES } from "@/data/cities";
 import { useCity } from "@/lib/city";
 import { useI18n } from "@/lib/i18n";
 
@@ -74,9 +74,9 @@ function CityDialog({ onClose }: { onClose: () => void }) {
     .filter((c) => !q || c.ru.toLowerCase().includes(q.toLowerCase()) || c.kk.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a[lang].localeCompare(b[lang], lang === "kk" ? "kk" : "ru"));
 
-  const row = (key: string, label: string, icon?: React.ReactNode) => (
+  const row = (id: string, label: string, icon?: React.ReactNode, key = id) => (
     <button
-      key={key}
+      key={id}
       type="button"
       onClick={() => pick(key)}
       className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-brand-50 ${city === key ? "bg-brand-50 font-bold text-brand-dark" : ""}`}
@@ -105,6 +105,9 @@ function CityDialog({ onClose }: { onClose: () => void }) {
         </label>
         <div className="-mx-1 overflow-y-auto px-1">
           {!q && row("all", t("city.all"), <Globe2 size={18} className="text-brand" />)}
+          {/* без поиска сверху три крупнейших города, ниже — все по алфавиту */}
+          {!q && TOP_CITIES.map((k) => row(`top-${k}`, findCity(k)?.[lang] ?? "", undefined, k))}
+          {!q && <div className="mx-3 my-1 border-t border-line" />}
           {list.map((c) => row(c.key, c[lang]))}
           {list.length === 0 && <p className="p-3 text-center text-sm text-muted">{t("city.notFound")}</p>}
         </div>
