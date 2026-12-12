@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Crown, Eye, EyeOff, Heart, Star, BadgeCheck, Image as ImageIcon } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Crown, Eye, EyeOff, Heart, Star, BadgeCheck, Image as ImageIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CategoryIcon } from "./CategoryIcon";
 import { useStore } from "@/lib/store";
@@ -351,6 +351,7 @@ export function PasswordInput({
   autoComplete = "current-password",
   hint,
   problem,
+  checks,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -358,6 +359,7 @@ export function PasswordInput({
   autoComplete?: string;
   hint?: string; // подсказка с правилами под полем (для нового пароля)
   problem?: string; // текст ошибки, если пароль не подходит — показываем сразу при наборе
+  checks?: { label: string; ok: boolean }[]; // галочки правил под полем (для нового пароля)
 }) {
   const [show, setShow] = useState(false);
   return (
@@ -384,7 +386,18 @@ export function PasswordInput({
         {show ? <EyeOff size={20} /> : <Eye size={20} />}
       </button>
     </div>
-      {value && problem ? (
+      {checks ? (
+        <ul className="mt-2 space-y-1" aria-live="polite">
+          {checks.map((c) => (
+            <li key={c.label} className={`flex items-center gap-2 text-sm ${c.ok ? "font-semibold text-brand-dark" : "text-muted"}`}>
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${c.ok ? "bg-brand text-white" : "border border-line"}`}>
+                {c.ok && <Check size={13} strokeWidth={3} />}
+              </span>
+              {c.label}
+            </li>
+          ))}
+        </ul>
+      ) : value && problem ? (
         <p className="mt-1.5 text-sm font-semibold text-danger">{problem}</p>
       ) : hint ? (
         <p className="mt-1.5 text-xs text-muted">{hint}</p>

@@ -10,3 +10,11 @@ export function passwordProblem(p: string): PasswordProblem {
   if (!/[A-Z]/.test(p)) return "pw.upper";
   return null;
 }
+
+// Список правил для галочек под полем: выполнено правило или нет
+export const passwordChecks = (p: string) => [
+  { key: "pwc.length" as const, ok: p.length >= 8 },
+  { key: "pwc.upper" as const, ok: /[A-Z]/.test(p) },
+  { key: "pwc.latin" as const, ok: p.length > 0 && !/[^\x20-\x7E]/.test(p) },
+  { key: "pwc.space" as const, ok: p.length > 0 && !/\s/.test(p) },
+];

@@ -12,7 +12,7 @@ import { OnbLayout } from "@/components/Onboarding";
 import { Button, Field, PasswordInput, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
-import { passwordProblem } from "@/lib/password";
+import { passwordChecks, passwordProblem } from "@/lib/password";
 
 const errKey = { exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
 
@@ -33,7 +33,6 @@ export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", phone: "", password: "", birth: "", agree: false });
   const [error, setError] = useState("");
-  const pwProblem = passwordProblem(form.password);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -86,7 +85,7 @@ export default function RegisterPage() {
           </div>
         </Field>
         <Field label={t("auth.password")} hint={<><Info size={14} /> {t("auth.whatsappSoon")}</>}>
-          <PasswordInput value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={t("auth.passwordPh")} autoComplete="new-password" hint={t("pw.rules")} problem={pwProblem ? t(pwProblem) : undefined} />
+          <PasswordInput value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={t("auth.passwordPh")} autoComplete="new-password" checks={passwordChecks(form.password).map((c) => ({ label: t(c.key), ok: c.ok }))} />
         </Field>
         <Field label={t("auth.birth")} hint={<><span className="rounded-full border border-muted px-1 text-[10px] font-bold">18+</span> {t("auth.age")}</>}>
           <div className="relative">

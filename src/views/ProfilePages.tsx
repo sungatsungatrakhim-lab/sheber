@@ -43,7 +43,7 @@ import { LanguagePicker } from "@/components/LanguagePicker";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { cities, findCity, placeLabel } from "@/data/cities";
 import { useCity } from "@/lib/city";
-import { passwordProblem } from "@/lib/password";
+import { passwordChecks, passwordProblem } from "@/lib/password";
 import { formatDate, formatTenge, useSettings } from "@/lib/settings";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
@@ -847,7 +847,7 @@ export function SecurityPage() {
           <PasswordInput autoComplete="current-password" value={form.current} onChange={(v) => setForm({ ...form, current: v })} />
         </Field>
         <Field label={t("sec.new")}>
-          <PasswordInput autoComplete="new-password" placeholder={t("auth.passwordPh")} value={form.next} onChange={(v) => setForm({ ...form, next: v })} hint={t("pw.rules")} problem={passwordProblem(form.next) ? t(passwordProblem(form.next)!) : undefined} />
+          <PasswordInput autoComplete="new-password" placeholder={t("auth.passwordPh")} value={form.next} onChange={(v) => setForm({ ...form, next: v })} checks={passwordChecks(form.next).map((c) => ({ label: t(c.key), ok: c.ok }))} />
         </Field>
         <Field label={t("sec.repeat")}>
           <PasswordInput autoComplete="new-password" value={form.repeat} onChange={(v) => setForm({ ...form, repeat: v })} />
