@@ -23,6 +23,12 @@ export default function AdminPage() {
   const { t } = useI18n();
   const { profile, ready } = useStore();
   const [tab, setTab] = useState<Tab>("moderation");
+  useEffect(() => {
+    // открыть нужную вкладку по ссылке из уведомления (/admin?tab=passwords)
+    const q = new URLSearchParams(window.location.search).get("tab");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (q === "passwords" || q === "reports" || q === "users" || q === "stats") setTab(q);
+  }, []);
   const { services, orders } = useData();
   const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
 
