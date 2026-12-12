@@ -55,12 +55,12 @@ export function ChatInfoView({ id }: { id: string }) {
           </div>
         </Card>
         <Card className="divide-y divide-line overflow-hidden">
-          <ListRow icon={<Link2 size={20} />} title={t("chat.adLink")} href={refHref} />
+          {chat.kind !== "support" && <ListRow icon={<Link2 size={20} />} title={t("chat.adLink")} href={refHref} />}
         </Card>
         <Card className="divide-y divide-line overflow-hidden">
           <ListRow icon={<Trash2 size={20} />} title={t("chat.delete")} onClick={() => setAsk(true)} danger />
         </Card>
-        <ReportButton kind="user" targetId={chat.otherId} />
+        {chat.kind !== "support" && <ReportButton kind="user" targetId={chat.otherId} />}
       </Page>
       <ConfirmDelete open={ask} busy={busy} title={t("chat.deleteQ")} sub={t("chat.deleteSub")} onCancel={() => setAsk(false)} onConfirm={remove} />
     </AppShell>

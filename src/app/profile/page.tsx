@@ -27,6 +27,7 @@ import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, Button, Card, ListRow, Rating, Verified } from "@/components/ui";
 import { useData } from "@/lib/data";
 import { useDeals } from "@/lib/deals";
+import { SupportButton } from "@/components/SupportButton";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 
@@ -75,6 +76,9 @@ export default function ProfilePage() {
           <div role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-danger">
             <b>{t("deal.errBlocked")}</b>
             <span className="block">{t("blocked.sub")}</span>
+            <SupportButton className="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-white font-bold text-danger">
+              {t("support.write")}
+            </SupportButton>
           </div>
         )}
 

@@ -35,7 +35,7 @@ export function ChatView({ id }: { id: string }) {
   const { t, tr, lang } = useI18n();
   const router = useRouter();
   const price = usePriceText();
-  const { myId, ready, isBlocked } = useStore();
+  const { myId, ready, isBlocked, profile } = useStore();
   const { services, orders, findPerson, loading: dataLoading } = useData();
   const { chats, loading: chatsLoading, reload: reloadChats } = useChats();
   const { deals } = useDeals();
@@ -101,9 +101,13 @@ export function ChatView({ id }: { id: string }) {
 
   // Если я удалял чат у себя — старую переписку не показываю
   const shown = messages!.filter((m) => !chat.hiddenAt || new Date(m.created_at).getTime() > chat.hiddenAt);
-  const person = findPerson(chat.otherId) ?? { id: chat.otherId, name: "—", type: "user" as const };
-  const isPro = person.type === "master" || person.type === "company";
-  const ref = chat.kind === "service" ? services.find((s) => s.id === chat.refId) : orders.find((o) => o.id === chat.refId);
+  // Чат поддержки: пользователь видит «Поддержка Шебер», администратор — имя пользователя
+  const isSupport = chat.kind === "support";
+  const supportForUser = isSupport && !profile.isAdmin;
+  const realPerson = findPerson(chat.otherId) ?? { id: chat.otherId, name: "—", type: "user" as const };
+  const person = supportForUser ? { ...realPerson, name: t("support.name"), type: "user" as const } : realPerson;
+  const isPro = !isSupport && (person.type === "master" || person.type === "company");
+  const ref = isSupport ? undefined : chat.kind === "service" ? services.find((s) => s.id === chat.refId) : orders.find((o) => o.id === chat.refId);
   const refHref = chat.kind === "service" ? `/services/${chat.refId}` : `/orders/${chat.refId}`;
   const refPrice =
     ref && "ownerId" in ref ? price(ref.priceFrom, ref.priceTo, ref.negotiable) : ref ? price(ref.budgetFrom, ref.budgetTo, ref.negotiable) : "";
@@ -153,10 +157,11 @@ export function ChatView({ id }: { id: string }) {
           <button type="button" onClick={() => (history.length > 1 ? router.back() : router.push("/chats"))} aria-label={t("common.back")} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-50">
             <ChevronLeft size={24} />
           </button>
-          <Avatar name={person.name} size={40} company={person.type === "company"} personId={chat.otherId} />
+          <Avatar name={person.name} size={40} company={person.type === "company"} personId={supportForUser ? undefined : chat.otherId} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-bold">{person.name}</div>
             {ref && <div className="truncate text-xs text-muted">{tr(ref.title)}</div>}
+            {isSupport && !supportForUser && <div className="truncate text-xs text-muted">{t("support.forUser")}</div>}
           </div>
           {isPro && (
             <button type="button" onClick={call} aria-label={t("card.call")} className="flex h-11 w-11 items-center justify-center rounded-full text-brand hover:bg-brand-50">

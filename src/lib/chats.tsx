@@ -9,7 +9,7 @@ import { useStore } from "./store";
 
 export interface ChatItem {
   id: string;
-  kind: "service" | "order";
+  kind: "service" | "order" | "support";
   refId: string;
   otherId: string;
   lastText: string;
@@ -46,7 +46,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
     }
     const { data } = await supabase.rpc("my_chats");
     setChats(
-      (data ?? []).map((r: { id: string; kind: "service" | "order"; ref_id: string; other_id: string; last_text: string | null; last_sender: string | null; last_at: string; unread: number; hidden_at: string | null }) => ({
+      (data ?? []).map((r: { id: string; kind: "service" | "order" | "support"; ref_id: string; other_id: string; last_text: string | null; last_sender: string | null; last_at: string; unread: number; hidden_at: string | null }) => ({
         id: r.id,
         kind: r.kind,
         refId: r.ref_id,

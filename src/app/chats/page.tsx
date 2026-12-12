@@ -16,13 +16,14 @@ type Filter = "all" | "service" | "order";
 
 export default function ChatsPage() {
   const { t, tr, lang } = useI18n();
-  const { role } = useStore();
+  const { role, profile } = useStore();
   const { findPerson, services, orders } = useData();
   const { visible: chats, loading } = useChats();
   const [filter, setFilter] = useState<Filter>("all");
 
   const list = chats.filter((c) => filter === "all" || c.kind === filter);
   const refTitle = (kind: string, id: string) => {
+    if (kind === "support") return profile.isAdmin ? t("support.forUser") : t("support.name");
     const item = kind === "service" ? services.find((s) => s.id === id) : orders.find((o) => o.id === id);
     return item ? tr(item.title) : "";
   };
@@ -63,12 +64,14 @@ export default function ChatsPage() {
 
             <ul className={`divide-y ${list.length ? "" : "hidden"}  divide-line overflow-hidden rounded-3xl border border-line bg-white`}>
               {list.map((c) => {
-                const p = findPerson(c.otherId) ?? { name: "—", type: "user" as const, online: false };
+                const found = findPerson(c.otherId) ?? { name: "—", type: "user" as const, online: false };
+                const supportForUser = c.kind === "support" && !profile.isAdmin;
+                const p = supportForUser ? { ...found, name: t("support.name"), online: false } : found;
                 return (
                   <li key={c.id}>
                     <Link href={`/chats/${c.id}`} className="flex items-center gap-3 p-4 hover:bg-brand-50/60">
                       <div className="relative">
-                        <Avatar name={p.name} size={52} company={p.type === "company"} personId={c.otherId} />
+                        <Avatar name={p.name} size={52} company={p.type === "company"} personId={supportForUser ? undefined : c.otherId} />
                         {p.online && <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-white bg-brand" />}
                       </div>
                       <div className="min-w-0 flex-1">

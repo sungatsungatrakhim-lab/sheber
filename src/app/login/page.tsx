@@ -54,6 +54,11 @@ export default function LoginPage() {
         <Field label={t("auth.password")}>
           <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </Field>
+        <div className="-mt-2 text-right">
+          <Link href="/forgot" className="text-sm font-semibold text-brand">
+            {t("auth.forgot")}
+          </Link>
+        </div>
         {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? t("auth.loading") : t("common.login")}

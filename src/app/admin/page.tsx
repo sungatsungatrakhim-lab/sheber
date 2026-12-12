@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Ban, BarChart3, Check, Flag, Search, ShieldCheck, Users, X } from "lucide-react";
+import { BadgeCheck, Ban, BarChart3, Check, Flag, KeyRound, Search, ShieldCheck, Users, X } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
 import { BackHeader, Button, Card, PhotoPlaceholder, Segmented, inputCls } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
@@ -17,7 +17,7 @@ import { useData } from "@/lib/data";
 import { supabase, formatPhone } from "@/lib/supabase";
 import { findSub } from "@/data/catalog";
 
-type Tab = "moderation" | "reports" | "users" | "stats";
+type Tab = "moderation" | "reports" | "users" | "passwords" | "stats";
 
 export default function AdminPage() {
   const { t } = useI18n();
@@ -52,12 +52,14 @@ export default function AdminPage() {
             { value: "moderation", label: t("adm.tabModeration"), count: pending },
             { value: "reports", label: t("adm.tabReports") },
             { value: "users", label: t("adm.tabUsers") },
+            { value: "passwords", label: t("adm.tabPasswords") },
             { value: "stats", label: t("adm.tabStats") },
           ]}
         />
         {tab === "moderation" && <Moderation />}
         {tab === "reports" && <Reports />}
         {tab === "users" && <UsersTab />}
+        {tab === "passwords" && <Passwords />}
         {tab === "stats" && <Stats />}
       </Page>
     </AppShell>
@@ -335,6 +337,126 @@ function UsersTab() {
                   <BadgeCheck size={15} /> {u.verified ? t("adm.unverify") : t("adm.verify")}
                 </Button>
               )}
+            </div>
+          )}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Восстановление паролей ---------- */
+
+interface ResetRequest {
+  id: number;
+  phone: string;
+  name: string | null;
+  status: "new" | "done" | "rejected";
+  created_at: string;
+  user_name: string | null;
+  user_exists: boolean;
+}
+
+// Временный пароль: 8 символов без похожих букв/цифр (0/O, 1/l), чтобы легко продиктовать
+function makeTempPassword() {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const arr = new Uint32Array(8);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (n) => chars[n % chars.length]).join("");
+}
+
+function Passwords() {
+  const { t } = useI18n();
+  const [list, setList] = useState<ResetRequest[] | null>(null);
+  const [issuing, setIssuing] = useState<{ id: number; password: string } | null>(null);
+  const [doneFor, setDoneFor] = useState<{ id: number; password: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc("admin_password_resets");
+    setList((data as ResetRequest[]) ?? []);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  const confirm = async () => {
+    if (!issuing) return;
+    setBusy(true);
+    setError("");
+    const { error: err } = await supabase.rpc("admin_reset_password", { p_request: issuing.id, p_password: issuing.password });
+    setBusy(false);
+    if (err) return setError(err.message.includes("no_user") ? t("adm.noUser") : t("deal.errGeneric"));
+    setDoneFor(issuing);
+    setIssuing(null);
+    load();
+  };
+
+  const close = async (id: number) => {
+    await supabase.rpc("admin_close_reset", { p_request: id });
+    load();
+  };
+
+  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  return (
+    <div className="space-y-3">
+      <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{t("adm.resetHint")}</p>
+      {list.length === 0 && <Empty icon={<KeyRound size={40} />} text={t("adm.noResets")} />}
+      {list.map((r) => (
+        <Card key={r.id} className={`space-y-2 p-4 ${r.status !== "new" ? "opacity-60" : ""}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <a href={`tel:+${r.phone}`} className="text-lg font-bold text-brand-dark">
+                {formatPhone(r.phone)}
+              </a>
+              <div className="text-sm text-muted">
+                {r.name ? `«${r.name}» · ` : ""}
+                {new Date(r.created_at).toLocaleString("ru-RU")}
+              </div>
+              <div className={`text-sm font-semibold ${r.user_exists ? "text-ink" : "text-danger"}`}>
+                {r.user_exists ? `${t("adm.user")}: ${r.user_name}` : t("adm.noUser")}
+              </div>
+            </div>
+            {r.status !== "new" && (
+              <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold">{r.status === "done" ? t("adm.done") : t("adm.closed")}</span>
+            )}
+          </div>
+
+          {doneFor?.id === r.id && (
+            <div className="rounded-2xl bg-brand-50 p-3 text-center">
+              <div className="text-sm font-semibold text-brand-dark">{t("adm.issued")}</div>
+              <div className="mt-1 select-all font-mono text-2xl font-bold tracking-wider">{doneFor.password}</div>
+            </div>
+          )}
+
+          {r.status === "new" && issuing?.id !== r.id && (
+            <div className="grid gap-2">
+              {r.user_exists ? (
+                <Button size="sm" onClick={() => setIssuing({ id: r.id, password: makeTempPassword() })}>
+                  <KeyRound size={15} /> {t("adm.issuePassword")}
+                </Button>
+              ) : null}
+              <Button size="sm" variant="ghost" onClick={() => close(r.id)}>
+                {t("adm.closeRequest")}
+              </Button>
+            </div>
+          )}
+
+          {issuing?.id === r.id && (
+            <div className="space-y-2 rounded-2xl border border-line p-3">
+              <div className="text-sm text-muted">{t("adm.tempPassword")}</div>
+              <div className="select-all text-center font-mono text-2xl font-bold tracking-wider">{issuing.password}</div>
+              {error && <p className="text-center text-sm text-danger">{error}</p>}
+              <div className="grid gap-2">
+                <Button size="sm" disabled={busy} onClick={confirm}>
+                  {busy ? t("auth.loading") : t("adm.confirmIssue")}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setIssuing(null)}>
+                  {t("common.cancel")}
+                </Button>
+              </div>
             </div>
           )}
         </Card>

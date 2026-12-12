@@ -17,15 +17,12 @@ import {
   FileText,
   Fingerprint,
   Globe,
-  HelpCircle,
-  Inbox,
   Info,
   KeyRound,
   Lock,
   Mail,
   MapPin,
   MessageCircle,
-  MonitorSmartphone,
   Clock,
   ChevronRight,
   Pencil,
@@ -47,9 +44,10 @@ import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
-import { supabase } from "@/lib/supabase";
+import { phoneToEmail, supabase } from "@/lib/supabase";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AvatarUpload } from "@/components/AvatarUpload";
+import { SupportButton } from "@/components/SupportButton";
 import { fillTemplate, useNotifications } from "@/lib/notifications";
 import { formatChatTime } from "@/lib/chats";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
@@ -605,19 +603,31 @@ export function NotificationSettingsPage() {
 // ——— Поддержка ———
 export function SupportPage() {
   const { t } = useI18n();
+  const faq = [1, 2, 3, 4] as const;
   return (
     <Shell title={t("prof.support")}>
+      <Card className="space-y-3 p-5 text-center">
+        <MessageCircle size={40} className="mx-auto text-brand" />
+        <p className="font-bold">{t("support.title")}</p>
+        <p className="text-sm text-muted">{t("support.sub")}</p>
+        <SupportButton className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark">
+          <MessageCircle size={20} /> {t("support.write")}
+        </SupportButton>
+      </Card>
+      <h2 className="pt-2 font-bold">{t("prof.faq")}</h2>
       <Card className="divide-y divide-line overflow-hidden">
-        <ListRow icon={<LifeBuoyIcon />} title={t("prof.supportNew")} sub={t("prof.supportNewSub")} href="/chats" />
-        <ListRow icon={<Inbox size={20} />} title={t("prof.supportMy")} sub={t("prof.supportMySub")} href="/profile/support" />
-        <ListRow icon={<HelpCircle size={20} />} title={t("prof.faq")} sub={t("prof.faqSub")} href="/profile/support" />
+        {faq.map((n) => (
+          <details key={n} className="group px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">
+              {t(`faq.q${n}` as DictKey)}
+              <ChevronRight size={18} className="shrink-0 text-muted transition group-open:rotate-90" />
+            </summary>
+            <p className="mt-2 text-sm text-muted">{t(`faq.a${n}` as DictKey)}</p>
+          </details>
+        ))}
       </Card>
     </Shell>
   );
-}
-
-function LifeBuoyIcon() {
-  return <MessageCircle size={20} />;
 }
 
 // ——— Настройки ———
@@ -641,15 +651,57 @@ export function SettingsPage() {
 // ——— Безопасность ———
 export function SecurityPage() {
   const { t } = useI18n();
-  const [pin, setPin] = useState(true);
-  const [bio, setBio] = useState(false);
+  const { profile } = useStore();
+  const [form, setForm] = useState({ current: "", next: "", repeat: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Смена пароля: сначала проверяем текущий пароль, затем сохраняем новый
+  const change = async () => {
+    setMsg(null);
+    if (form.next.length < 8) return setMsg({ ok: false, text: t("auth.errPassword") });
+    if (form.next !== form.repeat) return setMsg({ ok: false, text: t("sec.errRepeat") });
+    setBusy(true);
+    const email = phoneToEmail(profile.phone);
+    const check = await supabase.auth.signInWithPassword({ email, password: form.current });
+    if (check.error) {
+      setBusy(false);
+      return setMsg({ ok: false, text: t("sec.errCurrent") });
+    }
+    const { error } = await supabase.auth.updateUser({ password: form.next });
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: error.message.toLowerCase().includes("different") ? t("sec.errSame") : t("create.errSave") });
+    setForm({ current: "", next: "", repeat: "" });
+    setMsg({ ok: true, text: t("sec.done") });
+  };
+
   return (
     <Shell title={t("prof.security")} fallback="/profile/settings">
-      <Card className="divide-y divide-line overflow-hidden">
-        <ListRow icon={<KeyRound size={20} />} title={t("prof.changePassword")} href="/profile/security" />
-        <ListRow icon={<Lock size={20} />} title={t("prof.pin")} sub={t("prof.pinSub")} right={<Toggle checked={pin} onChange={setPin} label={t("prof.pin")} />} />
-        <ListRow icon={<Fingerprint size={20} />} title={t("prof.biometry")} sub={t("prof.biometrySub")} right={<Toggle checked={bio} onChange={setBio} label={t("prof.biometry")} />} />
-        <ListRow icon={<MonitorSmartphone size={20} />} title={t("prof.sessions")} sub={t("prof.sessionsSub")} href="/profile/security" />
+      <Card className="space-y-4 p-4">
+        <h2 className="flex items-center gap-2 font-bold">
+          <KeyRound size={20} className="text-brand" /> {t("prof.changePassword")}
+        </h2>
+        <Field label={t("sec.current")}>
+          <input className={inputCls} type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} />
+        </Field>
+        <Field label={t("sec.new")}>
+          <input className={inputCls} type="password" autoComplete="new-password" placeholder={t("auth.passwordPh")} value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />
+        </Field>
+        <Field label={t("sec.repeat")}>
+          <input className={inputCls} type="password" autoComplete="new-password" value={form.repeat} onChange={(e) => setForm({ ...form, repeat: e.target.value })} />
+        </Field>
+        {msg && (
+          <p role="alert" className={`rounded-xl p-3 text-center text-sm ${msg.ok ? "bg-brand-50 text-brand-dark" : "bg-red-50 text-danger"}`}>
+            {msg.text}
+          </p>
+        )}
+        <Button className="w-full" disabled={busy || !form.current || !form.next || !form.repeat} onClick={change}>
+          {busy ? t("auth.loading") : t("sec.save")}
+        </Button>
+      </Card>
+      <Card className="divide-y divide-line overflow-hidden opacity-60">
+        <ListRow icon={<Lock size={20} />} title={t("prof.pin")} sub={t("common.soon")} />
+        <ListRow icon={<Fingerprint size={20} />} title={t("prof.biometry")} sub={t("common.soon")} />
       </Card>
     </Shell>
   );
