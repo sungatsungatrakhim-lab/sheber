@@ -13,14 +13,16 @@ import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { categories } from "@/data/catalog";
 import { isPublic, useData } from "@/lib/data";
+import { useCity } from "@/lib/city";
 
 export default function HomePage() {
   const { t, tr } = useI18n();
   const { role, profile } = useStore();
   const isPro = role === "master" || role === "company";
   const { services: allServices, orders: allOrders } = useData();
-  const services = allServices.filter(isPublic);
-  const orders = allOrders.filter(isPublic);
+  const { cityMatch } = useCity();
+  const services = allServices.filter((s) => isPublic(s) && cityMatch(s.city));
+  const orders = allOrders.filter((o) => isPublic(o) && cityMatch(o.city));
 
   const hero = {
     guest: { title: t("home.guestTitle"), sub: t("home.guestSub") },
@@ -127,6 +129,7 @@ export default function HomePage() {
                 <OrderCard key={o.id} order={o} />
               ))}
             </div>
+            {freshOrders.length === 0 && <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("city.emptyOrders")}</p>}
           </section>
         ) : (
           <section>
@@ -136,6 +139,7 @@ export default function HomePage() {
                 <ServiceCard key={s.id} service={s} />
               ))}
             </div>
+            {topServices.length === 0 && <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("city.emptyServices")}</p>}
           </section>
         )}
 

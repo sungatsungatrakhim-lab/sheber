@@ -9,7 +9,9 @@ import { AppShell, Page } from "./AppShell";
 import { BackHeader, Button, Field, Segmented, Toggle, inputCls } from "./ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
-import { categories, districts } from "@/data/catalog";
+import { categories } from "@/data/catalog";
+import { cities, cityDistricts, DEFAULT_CITY } from "@/data/cities";
+import { useCity } from "@/lib/city";
 import type { OrderWhen, ServiceFormat } from "@/data/mock";
 import { supabase, withThumbs } from "@/lib/supabase";
 import { uploadPhoto } from "@/lib/upload";
@@ -46,6 +48,7 @@ type FormState = {
   priceFrom: string;
   priceTo: string;
   negotiable: boolean;
+  city: string;
   district: string;
   when: OrderWhen;
   format: ServiceFormat;
@@ -53,7 +56,7 @@ type FormState = {
 
 export function CreateForm({ mode, initial }: { mode: "order" | "service"; initial?: EditInitial }) {
   const editing = !!initial;
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const { role, myId, isBlocked } = useStore();
   const { reload } = useData();
   const [sent, setSent] = useState(false);
@@ -62,6 +65,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
   const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
   const [kept, setKept] = useState(initial?.photos ?? []); // уже загруженные фото (при редактировании)
   const fileInput = useRef<HTMLInputElement>(null);
+  const { city: chosenCity } = useCity();
   const [form, setForm] = useState<FormState>(initial?.form ?? {
     title: "",
     categoryId: "",
@@ -70,7 +74,8 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
     priceFrom: "",
     priceTo: "",
     negotiable: false,
-    district: districts[0].ru,
+    city: chosenCity === "all" ? DEFAULT_CITY : chosenCity,
+    district: cityDistricts(chosenCity === "all" ? DEFAULT_CITY : chosenCity)[0]?.ru ?? "",
     when: "3days" as OrderWhen,
     format: "onsite" as ServiceFormat,
   });
@@ -107,13 +112,14 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
       }
 
       // 2) Создаём объявление — оно уходит на модерацию (статус pending ставит база)
-      const district = districts.find((d) => d.ru === form.district);
+      const district = cityDistricts(form.city).find((d) => d.ru === form.district);
       const common = {
         sub_id: form.subId,
         title: form.title.trim(),
         description: form.description.trim(),
         negotiable: form.negotiable,
-        district: form.district,
+        city: form.city,
+        district: district ? form.district : "",
         district_kk: district?.kk ?? null,
         photos: [...kept.map((k) => k.path), ...paths],
       };
@@ -257,15 +263,33 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
               </div>
             </div>
 
-            <Field label={t("cat.district")}>
-              <select className={inputCls} value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })}>
-                {districts.map((d) => (
-                  <option key={d.ru} value={d.ru}>
-                    {tr(d)}
-                  </option>
-                ))}
+            <Field label={t("create.city")}>
+              <select
+                className={inputCls}
+                value={form.city}
+                onChange={(e) => setForm({ ...form, city: e.target.value, district: cityDistricts(e.target.value)[0]?.ru ?? "" })}
+              >
+                {[...cities]
+                  .sort((a, b) => a[lang].localeCompare(b[lang], lang === "kk" ? "kk" : "ru"))
+                  .map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c[lang]}
+                    </option>
+                  ))}
               </select>
             </Field>
+
+            {cityDistricts(form.city).length > 0 && (
+              <Field label={t("cat.district")}>
+                <select className={inputCls} value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })}>
+                  {cityDistricts(form.city).map((d) => (
+                    <option key={d.ru} value={d.ru}>
+                      {tr(d)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
 
             {mode === "order" ? (
               <div>

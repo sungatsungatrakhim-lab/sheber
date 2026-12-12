@@ -33,6 +33,7 @@ export function EditListingView({ id, mode }: { id: string; mode: "order" | "ser
       priceFrom: from ? String(from) : "",
       priceTo: to ? String(to) : "",
       negotiable: !!item.negotiable,
+      city: item.city ?? "uralsk",
       district: item.district.ru,
       when: isService ? "3days" : item.when,
       format: isService ? item.format : "onsite",

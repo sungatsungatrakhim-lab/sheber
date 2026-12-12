@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "Шебер — услуги и заказы в Уральске",
+  title: "Шебер — услуги и заказы в Казахстане",
   description: "Платформа для поиска мастеров, размещения заказов и предложения услуг.",
 };
 

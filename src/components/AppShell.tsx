@@ -5,9 +5,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ChevronDown, Home, LayoutGrid, MapPin, MessageCircle, User } from "lucide-react";
+import { Bell, Home, LayoutGrid, MessageCircle, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo } from "./Logo";
+import { CityButton } from "./CityPicker";
 import { Avatar } from "./ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -43,11 +44,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
             <Link href="/" aria-label="Шебер">
               <Logo />
             </Link>
-            <button type="button" className="ml-1 hidden items-center gap-1 rounded-full sm:inline-flex px-2 py-1 text-sm text-muted hover:bg-brand-50">
-              <MapPin size={15} className="text-brand" aria-hidden="true" />
-              {t("common.city")}
-              <ChevronDown size={14} aria-hidden="true" />
-            </button>
+            <CityButton />
 
             <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Меню">
               {navItems.map(({ href, key }) => (

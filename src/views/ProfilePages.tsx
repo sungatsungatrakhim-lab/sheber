@@ -41,6 +41,9 @@ import { Avatar, BackHeader, Button, Card, Field, ListRow, PhotoPlaceholder, Seg
 import { OrderCard, ServiceCard, usePriceText } from "@/components/Cards";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
+import { cities, findCity, placeLabel } from "@/data/cities";
+import { useCity } from "@/lib/city";
+import { formatDate, formatTenge, useSettings } from "@/lib/settings";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
@@ -78,7 +81,8 @@ function Shell({ title, children, fallback = "/profile" }: { title: string; chil
 
 // ——— Личные данные ———
 export function PersonalPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { city } = useCity();
   const { profile, role } = useStore();
   const roleLabel = role === "master" ? t("prof.master") : role === "company" ? t("prof.company") : t("prof.user");
   return (
@@ -97,7 +101,7 @@ export function PersonalPage() {
         <ListRow icon={<Phone size={20} />} title={t("prof.phone")} sub={profile.phone} right={<Check size={18} className="text-brand" />} />
         <ListRow icon={<Mail size={20} />} title="E-mail" sub={profile.email || "—"} />
         <ListRow icon={<Calendar size={20} />} title={t("auth.birth")} sub={profile.birth || "—"} />
-        <ListRow icon={<MapPin size={20} />} title={t("prof.city")} sub={t("common.city")} />
+        <ListRow icon={<MapPin size={20} />} title={t("prof.city")} sub={city === "all" ? t("city.all") : findCity(city)?.[lang]} />
       </Card>
       {profile.about && (
         <Card className="p-4">
@@ -114,7 +118,8 @@ export function PersonalPage() {
 
 // ——— Редактирование профиля ———
 export function EditPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { city, setCity } = useCity();
   const router = useRouter();
   const { profile, updateProfile, ready, role } = useStore();
   const [form, setForm] = useState({ name: "", email: "", birthIso: "", about: "" });
@@ -169,7 +174,16 @@ export function EditPage() {
         <input className={inputCls} type="date" max={maxBirth} min="1900-01-01" value={form.birthIso} onChange={(e) => setForm({ ...form, birthIso: e.target.value })} />
       </Field>
       <Field label={t("prof.city")}>
-        <input className={`${inputCls} text-muted`} value={t("common.city")} readOnly />
+        <select className={inputCls} value={city === "all" ? "" : city} onChange={(e) => setCity(e.target.value || "all")}>
+          <option value="">{t("city.all")}</option>
+          {[...cities]
+            .sort((a, b) => a[lang].localeCompare(b[lang], lang === "kk" ? "kk" : "ru"))
+            .map((c) => (
+              <option key={c.key} value={c.key}>
+                {c[lang]}
+              </option>
+            ))}
+        </select>
       </Field>
       <Field label={t("prof.about")}>
         <textarea
@@ -330,7 +344,7 @@ function ItemActions({ editHref, onDelete }: { editHref: string; onDelete: () =>
 
 // ——— Мои заказы ———
 export function MyOrdersPage() {
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const price = usePriceText();
   const [tab, setTab] = useState<"active" | "moderation" | "done">("active");
   // После создания заказа открываемся на вкладке «На модерации» (/profile/orders?tab=moderation)
@@ -393,7 +407,7 @@ export function MyOrdersPage() {
                     {o.status !== "approved" && <StatusBadge status={o.status} />}
                     {o.status === "rejected" && o.rejectReason && <div className="mt-1 text-xs text-danger">{o.rejectReason}</div>}
                     <div className="text-sm text-muted">
-                      {t("common.city")}, {tr(o.district)}
+                      {placeLabel(o.city, o.district, lang)}
                     </div>
                     <div className="text-sm">
                       {t("common.budget")}: <b>{price(o.budgetFrom, o.budgetTo, o.negotiable)}</b>
@@ -451,7 +465,8 @@ export function FavoritesPage() {
 
 // ——— Подписка и тарифы ———
 export function SubscriptionManagePage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const st = useSettings();
   const { role, setRole } = useStore();
   const current = role === "company" ? "company" : "master";
   return (
@@ -461,15 +476,15 @@ export function SubscriptionManagePage() {
         <Crown size={30} className="text-amber-500" />
         <div className="flex-1">
           <div className="font-bold">{current === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
-          <div className="text-sm text-muted">{t("sub.freeNow")}</div>
+          <div className="text-sm text-muted">{st.freeNow ? t("sub.freeUntil").replace("{date}", formatDate(st.free_end, lang)) : t("sub.freeNow")}</div>
         </div>
         <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>
       </Card>
       <p className="text-sm font-semibold text-muted">{t("prof.availableTariffs")}</p>
       {(
         [
-          ["master", t("sub.master"), "2 000 ₸", t("sub.m1")],
-          ["company", t("sub.company"), "4 000 ₸", t("sub.c1")],
+          ["master", t("sub.master"), formatTenge(st.master_price), t("sub.m1")],
+          ["company", t("sub.company"), formatTenge(st.company_price), t("sub.c1")],
         ] as const
       ).map(([id, name, price, sub]) => (
         <button type="button" key={id} onClick={() => setRole(id)} className={`flex w-full items-center gap-3 rounded-3xl border-2 bg-white p-4 text-left ${current === id ? "border-brand" : "border-line"}`}>

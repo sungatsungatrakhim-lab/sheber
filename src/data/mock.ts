@@ -30,6 +30,7 @@ export interface Service {
   priceFrom?: number;
   priceTo?: number;
   negotiable?: boolean;
+  city?: string; // ключ города (uralsk, astana…), по умолчанию Уральск
   district: Text;
   format: ServiceFormat;
   photos: number;
@@ -54,6 +55,7 @@ export interface Order {
   budgetFrom?: number;
   budgetTo?: number;
   negotiable?: boolean;
+  city?: string; // ключ города (uralsk, astana…), по умолчанию Уральск
   district: Text;
   when: OrderWhen;
   deadline: Text;

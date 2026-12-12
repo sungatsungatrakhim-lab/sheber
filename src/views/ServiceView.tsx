@@ -9,6 +9,7 @@ import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, BackHeader, Card, FavButton, PhotoPlaceholder, Rating, TopBadge, Verified } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
 import { useI18n, type DictKey } from "@/lib/i18n";
+import { placeLabel } from "@/data/cities";
 import { useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import type { Person } from "@/data/mock";
@@ -22,7 +23,7 @@ import { RejectNote, StatusBadge } from "@/components/StatusBadge";
 import { useEffect, useState } from "react";
 
 export function ServiceView({ id }: { id: string }) {
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const { role, myId } = useStore();
   const { services, findPerson, reviews, loading } = useData();
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -115,7 +116,7 @@ export function ServiceView({ id }: { id: string }) {
           <Card className="space-y-3 p-4">
             <Row icon={<Tag size={18} />} label={t("card.price")} value={price(service.priceFrom, service.priceTo, service.negotiable)} strong />
             <Row icon={<LayoutGrid size={18} />} label={t("card.category")} value={found ? `${tr(found.category.name)} · ${tr(found.sub.name)}` : ""} />
-            <Row icon={<MapPin size={18} />} label={t("common.city")} value={tr(service.district)} />
+            <Row icon={<MapPin size={18} />} label={t("create.city")} value={placeLabel(service.city, service.district, lang)} />
             <Row icon={<Truck size={18} />} label={t("card.format")} value={t(`card.fmt.${service.format}` as DictKey)} />
           </Card>
 

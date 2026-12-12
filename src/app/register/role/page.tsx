@@ -7,9 +7,11 @@ import { ChevronRight, Hammer, Search } from "lucide-react";
 import { OnbLayout } from "@/components/Onboarding";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { formatTenge, useSettings } from "@/lib/settings";
 
 export default function RoleChoicePage() {
   const { t } = useI18n();
+  const st = useSettings();
   const { profile } = useStore();
   const router = useRouter();
 
@@ -25,7 +27,7 @@ export default function RoleChoicePage() {
       icon: Hammer,
       title: t("role.proTitle"),
       sub: t("role.proSub"),
-      badge: t("role.fromPrice"),
+      badge: t("role.fromPrice").replace("{price}", formatTenge(Math.min(st.master_price, st.company_price))),
       href: "/subscription",
     },
   ];

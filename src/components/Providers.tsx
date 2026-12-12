@@ -7,10 +7,12 @@ import { DataProvider } from "@/lib/data";
 import { ChatsProvider } from "@/lib/chats";
 import { DealsProvider } from "@/lib/deals";
 import { NotificationsProvider } from "@/lib/notifications";
+import { CityProvider } from "@/lib/city";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <I18nProvider>
+      <CityProvider>
       <DataProvider>
         <StoreProvider>
           <ChatsProvider>
@@ -20,6 +22,7 @@ export function Providers({ children }: { children: ReactNode }) {
           </ChatsProvider>
         </StoreProvider>
       </DataProvider>
+      </CityProvider>
     </I18nProvider>
   );
 }

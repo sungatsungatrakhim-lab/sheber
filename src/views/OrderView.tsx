@@ -10,6 +10,7 @@ import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, BackHeader, Card, FavButton, NewBadge, PhotoPlaceholder, Rating } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
 import { useI18n, type DictKey } from "@/lib/i18n";
+import { placeLabel } from "@/data/cities";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
@@ -22,7 +23,7 @@ import { ReportButton } from "@/components/ReportButton";
 import { useState } from "react";
 
 export function OrderView({ id }: { id: string }) {
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const { role, responded, respond, myId } = useStore();
   const { deals } = useDeals();
   const { orders, findPerson, loading } = useData();
@@ -72,7 +73,7 @@ export function OrderView({ id }: { id: string }) {
           <Card className="space-y-3 p-4">
             <Row icon={<Wallet size={18} />} label={t("common.budget")} value={price(order.budgetFrom, order.budgetTo, order.negotiable)} strong />
             <Row icon={<LayoutGrid size={18} />} label={t("card.category")} value={found ? `${tr(found.category.name)} · ${tr(found.sub.name)}` : ""} />
-            <Row icon={<MapPin size={18} />} label={t("common.city")} value={tr(order.district)} />
+            <Row icon={<MapPin size={18} />} label={t("create.city")} value={placeLabel(order.city, order.district, lang)} />
             <Row icon={<Calendar size={18} />} label={t("card.deadline")} value={tr(order.deadline)} />
             <Row icon={<Clock size={18} />} label={t("cat.when")} value={t(`when.${order.when}` as DictKey)} />
           </Card>

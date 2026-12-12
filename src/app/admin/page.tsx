@@ -9,7 +9,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Ban, BarChart3, Check, FileText, Flag, KeyRound, Search, ShieldCheck, Users, X } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { BackHeader, Button, Card, PhotoPlaceholder, Segmented, inputCls } from "@/components/ui";
+import { BackHeader, Button, Card, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
+import { loadSettings, formatDate, type PlatformSettings } from "@/lib/settings";
 import { usePriceText } from "@/components/Cards";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -17,7 +18,7 @@ import { useData } from "@/lib/data";
 import { supabase, formatPhone } from "@/lib/supabase";
 import { findSub } from "@/data/catalog";
 
-type Tab = "moderation" | "reports" | "users" | "passwords" | "stats";
+type Tab = "moderation" | "reports" | "users" | "passwords" | "settings" | "stats";
 
 export default function AdminPage() {
   const { t } = useI18n();
@@ -27,7 +28,7 @@ export default function AdminPage() {
     // открыть нужную вкладку по ссылке из уведомления (/admin?tab=passwords)
     const q = new URLSearchParams(window.location.search).get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q === "passwords" || q === "reports" || q === "users" || q === "stats") setTab(q);
+    if (q === "passwords" || q === "reports" || q === "users" || q === "settings" || q === "stats") setTab(q);
   }, []);
   const { services, orders } = useData();
   const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
@@ -59,6 +60,7 @@ export default function AdminPage() {
             { value: "reports", label: t("adm.tabReports") },
             { value: "users", label: t("adm.tabUsers") },
             { value: "passwords", label: t("adm.tabPasswords") },
+            { value: "settings", label: t("adm.tabSettings") },
             { value: "stats", label: t("adm.tabStats") },
           ]}
         />
@@ -66,6 +68,7 @@ export default function AdminPage() {
         {tab === "reports" && <Reports />}
         {tab === "users" && <UsersTab />}
         {tab === "passwords" && <Passwords />}
+        {tab === "settings" && <SettingsTab />}
         {tab === "stats" && <Stats />}
       </Page>
     </AppShell>
@@ -387,6 +390,102 @@ function UserDocs({ id }: { id: string }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/* ---------- Тарифы и бесплатный период ---------- */
+
+// Сдвиг даты на n месяцев (YYYY-MM-DD → YYYY-MM-DD)
+function addMonths(d: string, n: number) {
+  const x = new Date(`${d}T12:00:00`);
+  x.setMonth(x.getMonth() + n);
+  return x.toISOString().slice(0, 10);
+}
+
+function SettingsTab() {
+  const { t, lang } = useI18n();
+  const [s, setS] = useState<PlatformSettings | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    loadSettings(true).then(setS);
+  }, []);
+  if (!s) return <p className="text-center text-muted">{t("common.loading")}</p>;
+
+  const set = (patch: Partial<PlatformSettings>) => {
+    setMsg(null);
+    setS({ ...s, ...patch });
+  };
+  const save = async () => {
+    if (s.free_end < s.free_start) return setMsg({ ok: false, text: t("adm.badDates") });
+    setBusy(true);
+    const { error } = await supabase.rpc("admin_update_settings", {
+      p_master_price: s.master_price,
+      p_company_price: s.company_price,
+      p_free_enabled: s.free_enabled,
+      p_free_start: s.free_start,
+      p_free_end: s.free_end,
+    });
+    setBusy(false);
+    if (error) return setMsg({ ok: false, text: t("deal.errGeneric") });
+    await loadSettings(true); // обновляем цены во всём приложении
+    setMsg({ ok: true, text: t("adm.saved") });
+  };
+  const price = (v: string) => Math.min(1000000, Number(v.replace(/\D/g, "")) || 0);
+
+  return (
+    <div className="space-y-3">
+      <Card className="space-y-3 p-4">
+        <div className="font-bold">{t("adm.prices")}</div>
+        <div className="grid grid-cols-2 gap-3">
+          <label>
+            <span className="mb-1 block text-sm font-semibold">{t("sub.master")}, ₸</span>
+            <input className={inputCls} inputMode="numeric" value={s.master_price} onChange={(e) => set({ master_price: price(e.target.value) })} />
+          </label>
+          <label>
+            <span className="mb-1 block text-sm font-semibold">{t("sub.company")}, ₸</span>
+            <input className={inputCls} inputMode="numeric" value={s.company_price} onChange={(e) => set({ company_price: price(e.target.value) })} />
+          </label>
+        </div>
+      </Card>
+
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="font-bold">{t("adm.freePeriod")}</div>
+          <Toggle checked={s.free_enabled} onChange={(v) => set({ free_enabled: v })} label={t("adm.freeOn")} />
+        </div>
+        <div className={`space-y-3 ${s.free_enabled ? "" : "pointer-events-none opacity-50"}`}>
+          <div className="grid grid-cols-2 gap-3">
+            <label>
+              <span className="mb-1 block text-sm font-semibold">{t("adm.freeStart")}</span>
+              <input type="date" className={inputCls} value={s.free_start} onChange={(e) => e.target.value && set({ free_start: e.target.value })} />
+            </label>
+            <label>
+              <span className="mb-1 block text-sm font-semibold">{t("adm.freeEnd")}</span>
+              <input type="date" className={inputCls} value={s.free_end} min={s.free_start} onChange={(e) => e.target.value && set({ free_end: e.target.value })} />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" variant="outline" onClick={() => set({ free_end: addMonths(s.free_end, -1) })}>
+              {t("adm.minusMonth")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => set({ free_end: addMonths(s.free_end, 1) })}>
+              {t("adm.plusMonth")}
+            </Button>
+          </div>
+          <p className="rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">
+            <b>{t("sub.freeUntil").replace("{date}", formatDate(s.free_end, lang))}</b>
+            <span className="block">{t("adm.freeHint")}</span>
+          </p>
+        </div>
+      </Card>
+
+      {msg && <p className={`text-center text-sm font-semibold ${msg.ok ? "text-brand-dark" : "text-danger"}`}>{msg.text}</p>}
+      <Button className="w-full" disabled={busy} onClick={save}>
+        {busy ? t("auth.loading") : t("adm.save")}
+      </Button>
     </div>
   );
 }

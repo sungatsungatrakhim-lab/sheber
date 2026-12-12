@@ -1,26 +1,28 @@
 "use client";
 
-// Выбор тарифа: Мастер 2 000 ₸ / Компания 4 000 ₸. Оплата подключится позже —
-// в демо тариф включается сразу.
+// Выбор тарифа. Цены и бесплатный период задаются в админке (таблица settings).
+// Оплата подключится позже — сейчас тариф включается сразу.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Check, Crown, Info } from "lucide-react";
+import { Building2, Check, Crown, Gift, Info } from "lucide-react";
 import { OnbLayout } from "@/components/Onboarding";
 import { Button, Segmented } from "@/components/ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { formatDate, formatTenge, useSettings } from "@/lib/settings";
 
 export default function SubscriptionPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const st = useSettings();
   const { setRole, role, ready } = useStore();
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const [plan, setPlan] = useState<"master" | "company">("master");
 
   const tariffs = [
-    { id: "master" as const, icon: Crown, title: t("sub.masterTariff"), price: "2 000 ₸", items: ["sub.m1", "sub.m2", "sub.m3", "sub.m4", "sub.m5"] as DictKey[] },
-    { id: "company" as const, icon: Building2, title: t("sub.companyTariff"), price: "4 000 ₸", items: ["sub.c1", "sub.c2", "sub.c3", "sub.c4", "sub.c5"] as DictKey[] },
+    { id: "master" as const, icon: Crown, title: t("sub.masterTariff"), price: formatTenge(st.master_price), items: ["sub.m1", "sub.m2", "sub.m3", "sub.m4", "sub.m5"] as DictKey[] },
+    { id: "company" as const, icon: Building2, title: t("sub.companyTariff"), price: formatTenge(st.company_price), items: ["sub.c1", "sub.c2", "sub.c3", "sub.c4", "sub.c5"] as DictKey[] },
   ];
 
   return (
@@ -72,9 +74,19 @@ export default function SubscriptionPage() {
         })}
       </div>
 
+      {st.freeNow ? (
+        <p className="mt-4 flex items-start gap-2 rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">
+          <Gift size={16} className="mt-0.5 shrink-0" />
+          <span>
+            <b>{t("sub.freeUntil").replace("{date}", formatDate(st.free_end, lang))}</b>
+            <span className="block">{t("sub.freeUntilSub")}</span>
+          </span>
+        </p>
+      ) : (
       <p className="mt-4 flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
         <Info size={16} className="mt-0.5 shrink-0" /> {t("sub.paySoon")}
       </p>
+      )}
 
       <div className="mt-6 space-y-3">
         <Button

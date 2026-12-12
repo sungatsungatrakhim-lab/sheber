@@ -11,7 +11,9 @@ import { CategoryIcon } from "@/components/CategoryIcon";
 import { OrderCard, ServiceCard } from "@/components/Cards";
 import { Button, Segmented, Toggle, inputCls } from "@/components/ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
-import { categories, districts, findSub } from "@/data/catalog";
+import { categories, findSub } from "@/data/catalog";
+import { cityDistricts } from "@/data/cities";
+import { useCity } from "@/lib/city";
 import type { OrderWhen } from "@/data/mock";
 import { isPublic, useData } from "@/lib/data";
 
@@ -53,6 +55,7 @@ export default function CatalogPage() {
 }
 
 function Catalog() {
+  const { city, cityMatch } = useCity();
   const params = useSearchParams();
   const { t, tr, lang } = useI18n();
   const data = useData();
@@ -87,7 +90,7 @@ function Catalog() {
     return hay.includes(q);
   };
   const catMatch = (subId: string) => (sub ? subId === sub : cats.length === 0 || cats.includes(findSub(subId)?.category.id ?? ""));
-  const districtMatch = (d: { ru: string }) => !filters.district || d.ru.includes(filters.district);
+  const districtMatch = (d: { ru: string }) => !filters.district || city === "all" || d.ru.includes(filters.district);
   const priceMatch = (from?: number, to?: number, negotiable?: boolean) => {
     if (filters.onlyNegotiable) return !!negotiable;
     const min = Number(filters.priceFrom) || 0;
@@ -105,6 +108,7 @@ function Catalog() {
       (s) =>
         textMatch(s.title, s.description, s.subId) &&
         catMatch(s.subId) &&
+        cityMatch(s.city) &&
         districtMatch(s.district) &&
         priceMatch(s.priceFrom, s.priceTo, s.negotiable) &&
         photoMatch(s.photos) &&
@@ -132,7 +136,7 @@ function Catalog() {
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cats, sub, filters, lang, services, orders]);
+  }, [q, cats, sub, filters, lang, services, orders, city]);
 
   const orderList = useMemo(() => {
     const whenRank: Record<OrderWhen, number> = { urgent: 0, today: 1, tomorrow: 2, "3days": 3, "7days": 4, any: 5 };
@@ -140,6 +144,7 @@ function Catalog() {
       (o) =>
         textMatch(o.title, o.description, o.subId) &&
         catMatch(o.subId) &&
+        cityMatch(o.city) &&
         districtMatch(o.district) &&
         priceMatch(o.budgetFrom, o.budgetTo, o.negotiable) &&
         photoMatch(o.photos) &&
@@ -157,7 +162,7 @@ function Catalog() {
         return list.sort((a, b) => b.createdAt - a.createdAt);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, cats, sub, filters, lang, services, orders]);
+  }, [q, cats, sub, filters, lang, services, orders, city]);
 
   const switchTab = (next: Tab) => {
     setTab(next);
@@ -340,6 +345,8 @@ function FilterSheet({
   onApply: (f: Filters) => void;
 }) {
   const { t, tr } = useI18n();
+  const { city } = useCity();
+  const districtList = city === "all" ? [] : cityDistricts(city);
   const [f, setF] = useState<Filters>(filters);
 
   return (
@@ -359,17 +366,19 @@ function FilterSheet({
         </div>
 
         <div className="space-y-5">
+          {districtList.length > 0 && (
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">{t("cat.district")}</span>
             <select value={f.district} onChange={(e) => setF({ ...f, district: e.target.value })} className={inputCls}>
               <option value="">{t("cat.anyDistrict")}</option>
-              {districts.map((d) => (
+              {districtList.map((d) => (
                 <option key={d.ru} value={d.ru}>
                   {tr(d)}
                 </option>
               ))}
             </select>
           </label>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <label>
