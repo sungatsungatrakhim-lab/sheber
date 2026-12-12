@@ -120,7 +120,7 @@ function ModerationCard({ kind, item }: { kind: "service" | "order"; item: Retur
   return (
     <Card className="space-y-3 p-4">
       <div className="flex gap-3">
-        <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={item.photoUrls?.[0]} photos={item.photos} className="h-20 w-20 shrink-0 rounded-xl" />
+        <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={item.photoUrls?.[0]} thumb photos={item.photos} className="h-20 w-20 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1">
           <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${isService ? "bg-brand-50 text-brand-dark" : "bg-blue-50 text-blue-800"}`}>
             {isService ? t("adm.service") : t("adm.order")}

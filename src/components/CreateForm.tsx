@@ -11,19 +11,20 @@ import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { categories, districts } from "@/data/catalog";
 import type { OrderWhen, ServiceFormat } from "@/data/mock";
-import { supabase } from "@/lib/supabase";
+import { supabase, thumbPath, withThumbs } from "@/lib/supabase";
+import { toJpegIfHeic } from "@/lib/heic";
 import { useData } from "@/lib/data";
 
-// Уменьшаем фото с телефона до 1600 px перед загрузкой — быстрее грузится и меньше места
-async function shrink(file: File): Promise<Blob> {
+// Уменьшаем фото до нужного размера (1600 px — оригинал, 480 px — копия для карточек)
+async function shrink(file: Blob, side = 1600, quality = 0.82): Promise<Blob> {
   try {
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
     canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
     return blob ?? file;
   } catch {
     return file; // браузер не умеет открыть формат (например HEIC) — грузим как есть
@@ -76,11 +77,12 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
   const category = categories.find((c) => c.id === form.categoryId);
   const blocked = mode === "service" && !canPostServices(role);
 
-  const addFiles = (list: FileList | null) => {
-    if (!list) return;
-    const ok = Array.from(list).filter((f) => f.size <= 20 * 1024 * 1024);
+  const addFiles = async (list: File[]) => {
+    if (!list.length) return;
+    const ok = list.filter((f) => f.size <= 20 * 1024 * 1024);
     if (ok.length < list.length) setError(t("create.photoTooBig"));
-    setFiles((prev) => [...prev, ...ok.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 10 - kept.length));
+    const ready = await Promise.all(ok.map(toJpegIfHeic));
+    setFiles((prev) => [...prev, ...ready.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 10 - kept.length));
   };
 
   const submit = async (e: FormEvent) => {
@@ -103,6 +105,11 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
         const path = `${auth.user.id}/${crypto.randomUUID()}.${ext}`;
         const { error: upErr } = await supabase.storage.from("photos").upload(path, blob, { contentType: blob.type || file.type });
         if (upErr) throw upErr;
+        // маленькая копия для карточек каталога (если не получилась — карточка покажет оригинал)
+        if (ext === "jpg") {
+          const small = await shrink(blob, 480, 0.78);
+          await supabase.storage.from("photos").upload(thumbPath(path), small, { contentType: "image/jpeg" });
+        }
         paths.push(path);
       }
 
@@ -133,7 +140,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
       // Удалённые при редактировании фото стираем из хранилища
       if (initial) {
         const removed = initial.photos.filter((p) => !kept.some((k) => k.path === p.path)).map((p) => p.path);
-        if (removed.length) await supabase.storage.from("photos").remove(removed);
+        if (removed.length) await supabase.storage.from("photos").remove(withThumbs(removed));
       }
       await reload();
       setSent(true);
@@ -330,7 +337,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
                     </button>
                   </div>
                 ))}
-                <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+                <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
                 {kept.length + files.length < 10 && (
                   <button
                     type="button"

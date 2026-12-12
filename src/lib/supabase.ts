@@ -24,6 +24,16 @@ export function formatPhone(phone: string) {
   return `+7 ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9, 11)}`;
 }
 
+// Маленькая копия фото для карточек: «uid/abc.jpg» → «uid/abc_t.jpg»
+export function thumbPath(path: string) {
+  return path.replace(/\.jpg$/, "_t.jpg");
+}
+
+// Пути к файлам вместе с их маленькими копиями — чтобы удалять всё сразу
+export function withThumbs(paths: string[]) {
+  return paths.flatMap((p) => (p.endsWith(".jpg") && !p.endsWith("_t.jpg") ? [p, thumbPath(p)] : [p]));
+}
+
 export function photoUrl(path: string) {
   if (path.startsWith("http")) return path;
   return supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;

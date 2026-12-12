@@ -94,7 +94,7 @@ export function ServiceView({ id }: { id: string }) {
             <div className="no-scrollbar -mx-1 mt-1 flex gap-2 overflow-x-auto p-1">
               {Array.from({ length: urls.length || Math.min(service.photos, 6) }).map((_, i) => (
                 <button key={i} type="button" onClick={() => setPhotoIdx(i)} className="shrink-0" aria-label={`${i + 1}`}>
-                  <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={urls[i]} className={`h-16 w-20 rounded-xl ${i === photoIdx ? "ring-2 ring-brand ring-offset-2 ring-offset-page" : "opacity-80"}`} />
+                  <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={urls[i]} thumb className={`h-16 w-20 rounded-xl ${i === photoIdx ? "ring-2 ring-brand ring-offset-2 ring-offset-page" : "opacity-80"}`} />
                 </button>
               ))}
             </div>

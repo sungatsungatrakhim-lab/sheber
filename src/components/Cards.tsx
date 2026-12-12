@@ -34,7 +34,7 @@ export function ServiceCard({ service }: { service: Service }) {
       className="group flex min-w-0 gap-3 rounded-3xl border border-line bg-white p-2.5 transition hover:border-brand-200 hover:shadow-md"
     >
       <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-2xl sm:h-36 sm:w-36">
-        <PhotoPlaceholder icon={cat?.icon ?? "wrench"} src={service.photoUrls?.[0]} className="h-full w-full" />
+        <PhotoPlaceholder icon={cat?.icon ?? "wrench"} src={service.photoUrls?.[0]} thumb className="h-full w-full" />
         {service.top && (
           <span className="absolute left-2 top-2">
             <TopBadge />
@@ -83,7 +83,7 @@ export function OrderCard({ order }: { order: Order }) {
     >
       <div className="flex gap-3">
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl">
-          <PhotoPlaceholder icon={cat?.icon ?? "wrench"} src={order.photoUrls?.[0]} className="h-full w-full" />
+          <PhotoPlaceholder icon={cat?.icon ?? "wrench"} src={order.photoUrls?.[0]} thumb className="h-full w-full" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">

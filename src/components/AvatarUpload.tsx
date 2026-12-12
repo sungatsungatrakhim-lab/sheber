@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
+import { toJpegIfHeic } from "@/lib/heic";
 
 // Вырезаем выбранную пользователем область и сохраняем как JPEG 512×512
 async function cropJpeg(src: string, area: Area, size = 512): Promise<Blob> {
@@ -60,11 +61,12 @@ export function AvatarUpload({ name, company }: { name: string; company?: boolea
   };
 
   // Выбрали файл → открываем окно обрезки
-  const onPick = (file?: File) => {
-    if (!file) return;
+  const onPick = async (picked?: File) => {
+    if (!picked) return;
     setError("");
     setCrop({ x: 0, y: 0 });
     setZoom(1);
+    const file = await toJpegIfHeic(picked); // фото с iPhone (HEIC) → JPEG
     setSource(URL.createObjectURL(file));
   };
 

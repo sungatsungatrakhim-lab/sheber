@@ -44,7 +44,7 @@ import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
-import { phoneToEmail, supabase } from "@/lib/supabase";
+import { phoneToEmail, supabase, withThumbs } from "@/lib/supabase";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { SupportButton } from "@/components/SupportButton";
@@ -276,7 +276,7 @@ export function MyServicesPage() {
           return (
             <Card key={s.id} className="p-2.5">
               <Link href={`/services/${s.id}`} className="flex items-center gap-3">
-                <PhotoPlaceholder icon={icon} src={s.photoUrls?.[0]} className="h-16 w-16 shrink-0 rounded-xl" />
+                <PhotoPlaceholder icon={icon} src={s.photoUrls?.[0]} thumb className="h-16 w-16 shrink-0 rounded-xl" />
                 <div className="min-w-0 flex-1">
                   <div className="line-clamp-2 font-bold leading-snug">{tr(s.title)}</div>
                   <div className="text-sm font-semibold text-brand-dark">{price(s.priceFrom, s.priceTo, s.negotiable)}</div>
@@ -303,7 +303,7 @@ function useDelete(table: "services" | "orders", reload: () => Promise<void>) {
     if (!target) return;
     setBusy(true);
     const { error } = await supabase.from(table).delete().eq("id", target.id);
-    if (!error && target.photos.length) await supabase.storage.from("photos").remove(target.photos);
+    if (!error && target.photos.length) await supabase.storage.from("photos").remove(withThumbs(target.photos));
     await reload();
     setBusy(false);
     setTarget(null);

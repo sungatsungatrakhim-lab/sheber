@@ -179,7 +179,7 @@ export function ChatView({ id }: { id: string }) {
         <div className="mx-auto max-w-3xl space-y-3 p-4">
           {ref && (
             <Link href={refHref} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-2.5 hover:border-brand-200">
-              <PhotoPlaceholder icon={icon} src={ref.photoUrls?.[0]} className="h-12 w-12 shrink-0 rounded-xl" />
+              <PhotoPlaceholder icon={icon} src={ref.photoUrls?.[0]} thumb className="h-12 w-12 shrink-0 rounded-xl" />
               <div className="min-w-0 flex-1">
                 <div className="line-clamp-2 text-sm font-bold leading-snug">{tr(ref.title)}</div>
                 <div className="text-sm font-semibold text-brand-dark">{refPrice}</div>

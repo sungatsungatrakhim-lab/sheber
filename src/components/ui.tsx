@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Crown, Heart, Star, BadgeCheck, Image as ImageIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CategoryIcon } from "./CategoryIcon";
 import { useStore } from "@/lib/store";
 import { useData } from "@/lib/data";
@@ -141,16 +141,28 @@ export function NewBadge({ urgent }: { urgent?: boolean }) {
 }
 
 // Заглушка вместо фото объявления — иконка категории на зелёном фоне
+// Фото из хранилища: сначала пробуем маленькую копию, если её нет (старые фото) — берём оригинал
+function PhotoImg({ src, thumb }: { src: string; thumb: boolean }) {
+  const ours = src.includes("/storage/v1/object/public/photos/") && src.endsWith(".jpg") && !src.includes("/avatar-");
+  const [cur, setCur] = useState(thumb && ours ? src.replace(/\.jpg$/, "_t.jpg") : src);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={cur} alt="" loading="lazy" onError={() => cur !== src && setCur(src)} className="absolute inset-0 h-full w-full object-cover" />
+  );
+}
+
 export function PhotoPlaceholder({
   icon,
   photos,
   className = "",
   big = false,
   src,
+  thumb = false,
 }: {
   icon: string;
   photos?: number;
   src?: string; // настоящее фото; если нет — зелёная заглушка с иконкой категории
+  thumb?: boolean; // показать маленькую копию (для карточек и превью)
   className?: string;
   big?: boolean;
 }) {
@@ -160,8 +172,7 @@ export function PhotoPlaceholder({
       className={`relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-brand-100 via-brand-50 to-white text-brand ${className}`}
     >
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        <PhotoImg key={src} src={src} thumb={thumb} />
       ) : (
         <CategoryIcon name={icon} size={big ? 72 : 36} className="opacity-80" />
       )}
