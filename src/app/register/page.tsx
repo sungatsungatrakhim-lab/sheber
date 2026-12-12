@@ -12,6 +12,7 @@ import { OnbLayout } from "@/components/Onboarding";
 import { Button, Field, PasswordInput, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { passwordProblem } from "@/lib/password";
 
 const errKey = { exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
 
@@ -32,11 +33,17 @@ export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", phone: "", password: "", birth: "", agree: false });
   const [error, setError] = useState("");
+  const pwProblem = passwordProblem(form.password);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.name || form.phone.replace(/\D/g, "").length < 10 || form.password.length < 8 || !form.birth || !form.agree) {
+    if (!form.name || form.phone.replace(/\D/g, "").length < 10 || !form.password || !form.birth || !form.agree) {
       setError(t("auth.errFill"));
+      return;
+    }
+    const pw = passwordProblem(form.password);
+    if (pw) {
+      setError(t(pw));
       return;
     }
     if (ageFrom(form.birth) < 18) {
@@ -79,7 +86,7 @@ export default function RegisterPage() {
           </div>
         </Field>
         <Field label={t("auth.password")} hint={<><Info size={14} /> {t("auth.whatsappSoon")}</>}>
-          <PasswordInput value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={t("auth.passwordPh")} autoComplete="new-password" />
+          <PasswordInput value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={t("auth.passwordPh")} autoComplete="new-password" hint={t("pw.rules")} problem={pwProblem ? t(pwProblem) : undefined} />
         </Field>
         <Field label={t("auth.birth")} hint={<><span className="rounded-full border border-muted px-1 text-[10px] font-bold">18+</span> {t("auth.age")}</>}>
           <div className="relative">

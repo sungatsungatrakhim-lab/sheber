@@ -43,6 +43,7 @@ import { LanguagePicker } from "@/components/LanguagePicker";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { cities, findCity, placeLabel } from "@/data/cities";
 import { useCity } from "@/lib/city";
+import { passwordProblem } from "@/lib/password";
 import { formatDate, formatTenge, useSettings } from "@/lib/settings";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
@@ -819,7 +820,8 @@ export function SecurityPage() {
   // Смена пароля: сначала проверяем текущий пароль, затем сохраняем новый
   const change = async () => {
     setMsg(null);
-    if (form.next.length < 8) return setMsg({ ok: false, text: t("auth.errPassword") });
+    const pw = passwordProblem(form.next);
+    if (pw) return setMsg({ ok: false, text: t(pw) });
     if (form.next !== form.repeat) return setMsg({ ok: false, text: t("sec.errRepeat") });
     setBusy(true);
     const email = phoneToEmail(profile.phone);
@@ -845,7 +847,7 @@ export function SecurityPage() {
           <PasswordInput autoComplete="current-password" value={form.current} onChange={(v) => setForm({ ...form, current: v })} />
         </Field>
         <Field label={t("sec.new")}>
-          <PasswordInput autoComplete="new-password" placeholder={t("auth.passwordPh")} value={form.next} onChange={(v) => setForm({ ...form, next: v })} />
+          <PasswordInput autoComplete="new-password" placeholder={t("auth.passwordPh")} value={form.next} onChange={(v) => setForm({ ...form, next: v })} hint={t("pw.rules")} problem={passwordProblem(form.next) ? t(passwordProblem(form.next)!) : undefined} />
         </Field>
         <Field label={t("sec.repeat")}>
           <PasswordInput autoComplete="new-password" value={form.repeat} onChange={(v) => setForm({ ...form, repeat: v })} />

@@ -349,14 +349,19 @@ export function PasswordInput({
   onChange,
   placeholder,
   autoComplete = "current-password",
+  hint,
+  problem,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   autoComplete?: string;
+  hint?: string; // подсказка с правилами под полем (для нового пароля)
+  problem?: string; // текст ошибки, если пароль не подходит — показываем сразу при наборе
 }) {
   const [show, setShow] = useState(false);
   return (
+    <div>
     <div className="relative">
       <input
         type={show ? "text" : "password"}
@@ -378,6 +383,12 @@ export function PasswordInput({
       >
         {show ? <EyeOff size={20} /> : <Eye size={20} />}
       </button>
+    </div>
+      {value && problem ? (
+        <p className="mt-1.5 text-sm font-semibold text-danger">{problem}</p>
+      ) : hint ? (
+        <p className="mt-1.5 text-xs text-muted">{hint}</p>
+      ) : null}
     </div>
   );
 }
