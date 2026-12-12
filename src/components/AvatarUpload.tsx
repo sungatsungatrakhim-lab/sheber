@@ -13,6 +13,7 @@ import { useStore } from "@/lib/store";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { toJpegIfHeic } from "@/lib/heic";
+import { uploadPhoto } from "@/lib/upload";
 
 // Вырезаем выбранную пользователем область и сохраняем как JPEG 512×512
 async function cropJpeg(src: string, area: Area, size = 512): Promise<Blob> {
@@ -75,12 +76,8 @@ export function AvatarUpload({ name, company }: { name: string; company?: boolea
     setBusy(true);
     setError("");
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("auth");
       const blob = await cropJpeg(source, area);
-      const path = `${auth.user.id}/avatar-${crypto.randomUUID()}.jpg`;
-      const { error: upErr } = await supabase.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" });
-      if (upErr) throw upErr;
+      const path = await uploadPhoto(blob, "avatar"); // сервер пережимает и чистит метаданные
       await setAvatar(path);
       closeCropper();
     } catch {

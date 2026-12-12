@@ -11,7 +11,8 @@ import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { categories, districts } from "@/data/catalog";
 import type { OrderWhen, ServiceFormat } from "@/data/mock";
-import { supabase, thumbPath, withThumbs } from "@/lib/supabase";
+import { supabase, withThumbs } from "@/lib/supabase";
+import { uploadPhoto } from "@/lib/upload";
 import { toJpegIfHeic } from "@/lib/heic";
 import { useData } from "@/lib/data";
 
@@ -100,17 +101,9 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
       // 1) Загружаем фото в хранилище: папка = id пользователя
       const paths: string[] = [];
       for (const { file } of files) {
-        const blob = await shrink(file);
-        const ext = blob.type === "image/jpeg" ? "jpg" : file.name.split(".").pop() || "jpg";
-        const path = `${auth.user.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from("photos").upload(path, blob, { contentType: blob.type || file.type });
-        if (upErr) throw upErr;
-        // маленькая копия для карточек каталога (если не получилась — карточка покажет оригинал)
-        if (ext === "jpg") {
-          const small = await shrink(blob, 480, 0.78);
-          await supabase.storage.from("photos").upload(thumbPath(path), small, { contentType: "image/jpeg" });
-        }
-        paths.push(path);
+        // телефон сначала уменьшает фото (быстрее отправка), окончательную обработку делает сервер
+        const blob = await shrink(file, 2000, 0.9);
+        paths.push(await uploadPhoto(blob, "listing"));
       }
 
       // 2) Создаём объявление — оно уходит на модерацию (статус pending ставит база)
