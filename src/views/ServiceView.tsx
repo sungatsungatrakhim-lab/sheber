@@ -19,7 +19,7 @@ import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { LoadingPage } from "@/components/Loading";
 import { RejectNote, StatusBadge } from "@/components/StatusBadge";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function ServiceView({ id }: { id: string }) {
   const { t, tr } = useI18n();
@@ -28,6 +28,20 @@ export function ServiceView({ id }: { id: string }) {
   const [photoIdx, setPhotoIdx] = useState(0);
   const price = usePriceText();
   const service = services.find((s) => s.id === id);
+  const [note, setNote] = useState("");
+
+  // Считаем просмотр: один раз в день с одного браузера, свои просмотры сервер не считает
+  const approved = service?.status === "approved";
+  useEffect(() => {
+    if (!approved) return;
+    const key = `sheber:view:${id}:${new Date().toISOString().slice(0, 10)}`;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, "1");
+    } catch {}
+    supabase.rpc("bump_service_view", { p_service: id });
+  }, [id, approved]);
+
   if (loading) return <LoadingPage header={false} />;
   if (!service) notFound();
 
@@ -39,6 +53,17 @@ export function ServiceView({ id }: { id: string }) {
   const call = async () => {
     const { data } = await supabase.rpc("contact_phone", { p_id: owner.id });
     if (data) window.location.assign(`tel:+${String(data).replace(/\D/g, "")}`);
+    else setNote(t("card.phoneHidden"));
+  };
+
+  // «Поделиться»: на телефоне — системное меню, на компьютере — копируем ссылку
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) return await navigator.share({ title: tr(service.title), url });
+      await navigator.clipboard.writeText(url);
+      setNote(t("card.linkCopied"));
+    } catch {}
   };
   const found = findSub(service.subId);
   const ownerReviews = reviews.filter((r) => r.targetId === owner.id);
@@ -50,7 +75,7 @@ export function ServiceView({ id }: { id: string }) {
         fallback="/catalog"
         right={
           <>
-            <button type="button" aria-label="Share" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
+            <button type="button" aria-label="Share" onClick={share} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50">
               <Share2 size={20} />
             </button>
             <FavButton id={service.id} />
@@ -172,6 +197,7 @@ export function ServiceView({ id }: { id: string }) {
             )}
           </div>
           )}
+          {note && <p className="text-center text-sm font-semibold text-brand-dark">{note}</p>}
           {role === "guest" && <p className="text-center text-sm text-muted">{t("card.needLogin")}</p>}
           {!isMine && <ReportButton kind="service" targetId={service.id} className="pt-2" />}
         </div>

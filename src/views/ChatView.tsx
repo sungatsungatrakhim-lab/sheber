@@ -116,6 +116,7 @@ export function ChatView({ id }: { id: string }) {
   const call = async () => {
     const { data } = await supabase.rpc("contact_phone", { p_id: person.id });
     if (data) window.location.assign(`tel:+${String(data).replace(/\D/g, "")}`);
+    else setError(t("card.phoneHidden"));
   };
 
   const send = async (e: FormEvent) => {

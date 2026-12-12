@@ -453,7 +453,6 @@ export function FavoritesPage() {
 export function SubscriptionManagePage() {
   const { t } = useI18n();
   const { role, setRole } = useStore();
-  const [auto, setAuto] = useState(false);
   const current = role === "company" ? "company" : "master";
   return (
     <Shell title={t("prof.subscription")}>
@@ -462,16 +461,9 @@ export function SubscriptionManagePage() {
         <Crown size={30} className="text-amber-500" />
         <div className="flex-1">
           <div className="font-bold">{current === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
-          <div className="text-sm text-muted">{t("prof.tariffActive")}</div>
+          <div className="text-sm text-muted">{t("sub.freeNow")}</div>
         </div>
         <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>
-      </Card>
-      <Card className="flex items-center justify-between gap-3 p-4">
-        <div>
-          <div className="font-bold">{t("prof.autoRenew")}</div>
-          <div className="text-sm text-muted">{t("prof.autoRenewSub")}</div>
-        </div>
-        <Toggle checked={auto} onChange={setAuto} label={t("prof.autoRenew")} />
       </Card>
       <p className="text-sm font-semibold text-muted">{t("prof.availableTariffs")}</p>
       {(
@@ -496,106 +488,259 @@ export function SubscriptionManagePage() {
       <p className="flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
         <Info size={16} className="mt-0.5 shrink-0" /> {t("sub.paySoon")}
       </p>
-      <Button className="w-full">{t("prof.extend")}</Button>
     </Shell>
   );
 }
 
-// ——— Статистика ———
+// ——— Статистика (реальные данные за 30 дней) ———
+interface MyStats {
+  views: number;
+  chats: number;
+  deals: number;
+  favs: number;
+  daily: number[];
+}
+
 export function StatsPage() {
-  const { t } = useI18n();
-  const bars = [32, 45, 38, 60, 52, 70, 66, 80, 74, 90, 84, 100];
+  const { t, lang } = useI18n();
+  const { ready, role } = useStore();
+  const [stats, setStats] = useState<MyStats | null>(null);
+  useEffect(() => {
+    if (!ready || role === "guest") return;
+    supabase.rpc("my_stats").then(({ data }) => setStats((data as MyStats) ?? null));
+  }, [ready, role]);
+
+  const max = Math.max(1, ...(stats?.daily ?? [0]));
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - 13 + i);
+    return d;
+  });
   return (
     <Shell title={t("prof.stats")}>
       <p className="text-sm font-semibold text-muted">{t("prof.last30")}</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {(
-          [
-            ["3 420", t("prof.views"), "+12%"],
-            ["312", t("prof.responses"), "+8%"],
-            ["24", t("prof.orders"), "+20%"],
-            ["86", t("prof.favAdded"), "+5%"],
-          ] as const
-        ).map(([n, label, d]) => (
-          <Card key={label} className="p-4">
-            <div className="text-2xl font-extrabold">{n}</div>
-            <div className="text-sm text-muted">{label}</div>
-            <div className="text-xs font-bold text-brand">{d}</div>
+      {!stats ? (
+        <p className="text-center text-muted">{t("common.loading")}</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {(
+              [
+                [stats.views, t("prof.views"), t("st.viewsSub")],
+                [stats.chats, t("st.chats"), t("st.chatsSub")],
+                [stats.deals, t("st.deals"), t("st.dealsSub")],
+                [stats.favs, t("prof.favAdded"), t("st.favsSub")],
+              ] as const
+            ).map(([n, label, sub]) => (
+              <Card key={label} className="p-4">
+                <div className="text-2xl font-extrabold">{n.toLocaleString("ru-RU")}</div>
+                <div className="text-sm font-semibold">{label}</div>
+                <div className="text-xs text-muted">{sub}</div>
+              </Card>
+            ))}
+          </div>
+          <Card className="p-4">
+            <div className="font-bold">{t("prof.viewsChart")}</div>
+            <div className="mb-3 text-xs text-muted">{t("st.chartSub")}</div>
+            <div className="flex h-36 items-end gap-1.5">
+              {stats.daily.map((n, i) => (
+                <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                  {n > 0 && <span className="text-[10px] font-bold text-brand-dark">{n}</span>}
+                  <div className="w-full rounded-t-md bg-brand" style={{ height: `${n ? Math.max(6, (n / max) * 100) : 2}%`, opacity: n ? 1 : 0.2 }} />
+                </div>
+              ))}
+            </div>
+            <div className="mt-1 flex gap-1.5 text-[10px] text-muted">
+              {days.map((d, i) => (
+                <span key={i} className="flex-1 text-center">
+                  {i % 2 === 1 ? d.toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", { day: "numeric" }) : ""}
+                </span>
+              ))}
+            </div>
           </Card>
-        ))}
-      </div>
-      <Card className="p-4">
-        <div className="mb-4 font-bold">{t("prof.viewsChart")}</div>
-        <div className="flex h-40 items-end gap-2" aria-hidden="true">
-          {bars.map((h, i) => (
-            <div key={i} className="flex-1 rounded-t-lg bg-brand" style={{ height: `${h}%`, opacity: 0.45 + (i / bars.length) * 0.55 }} />
-          ))}
-        </div>
-      </Card>
+          {stats.views === 0 && <p className="rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">{t("st.empty")}</p>}
+        </>
+      )}
     </Shell>
   );
 }
 
-// ——— Документы компании ———
+// ——— Документы компании (приватное хранилище, видят владелец и админ) ———
+interface DocFile {
+  name: string;
+  size: number;
+}
+
 export function DocumentsPage() {
   const { t } = useI18n();
-  const docs = [
-    ["Свидетельство о регистрации ТОО", "PDF · 2.4 МБ"],
-    ["БИН", "PDF · 1.1 МБ"],
-    ["Устав компании", "PDF · 3.8 МБ"],
-  ];
+  const { myId, ready } = useStore();
+  const { findPerson } = useData();
+  const verified = !!(myId && findPerson(myId)?.verified);
+  const [uid, setUid] = useState("");
+  const [docs, setDocs] = useState<DocFile[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [toDelete, setToDelete] = useState("");
+
+  const load = async (u: string) => {
+    const { data } = await supabase.storage.from("docs").list(u, { sortBy: { column: "created_at", order: "desc" } });
+    setDocs((data ?? []).filter((f) => f.id).map((f) => ({ name: f.name, size: (f.metadata?.size as number) ?? 0 })));
+  };
+  useEffect(() => {
+    if (!ready) return;
+    supabase.auth.getSession().then(({ data }) => {
+      const u = data.session?.user.id;
+      if (!u) return setDocs([]);
+      setUid(u);
+      load(u);
+    });
+  }, [ready]);
+
+  const upload = async (file: File) => {
+    if (!uid) return;
+    setError("");
+    if (file.size > 10 * 1024 * 1024) return setError(t("docs.tooBig"));
+    setBusy(true);
+    // имя файла: дата + исходное имя без опасных символов
+    const safe = file.name.replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(-80);
+    const { error: err } = await supabase.storage.from("docs").upload(`${uid}/${Date.now()}_${safe}`, file, { contentType: file.type });
+    setBusy(false);
+    if (err) return setError(t("docs.errUpload"));
+    load(uid);
+  };
+
+  const open = async (name: string) => {
+    const { data } = await supabase.storage.from("docs").createSignedUrl(`${uid}/${name}`, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+  };
+
+  const remove = async () => {
+    await supabase.storage.from("docs").remove([`${uid}/${toDelete}`]);
+    setToDelete("");
+    load(uid);
+  };
+
+  const label = (name: string) => name.replace(/^\d+_/, "");
+  const size = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(b / 1024))} КБ`);
+
   return (
     <Shell title={t("prof.documents")}>
-      <Card className="flex items-center gap-3 bg-brand-50 p-4">
-        <ShieldCheck size={32} className="text-brand" />
-        <div>
-          <div className="font-bold">{t("prof.companyVerified")}</div>
-          <div className="text-sm text-muted">{t("prof.companyVerifiedSub")}</div>
-        </div>
-      </Card>
+      {verified ? (
+        <Card className="flex items-center gap-3 bg-brand-50 p-4">
+          <ShieldCheck size={32} className="text-brand" />
+          <div>
+            <div className="font-bold">{t("prof.companyVerified")}</div>
+            <div className="text-sm text-muted">{t("prof.companyVerifiedSub")}</div>
+          </div>
+        </Card>
+      ) : (
+        <Card className="flex items-center gap-3 bg-amber-50 p-4">
+          <Clock size={32} className="shrink-0 text-amber-600" />
+          <div>
+            <div className="font-bold">{t("docs.notVerified")}</div>
+            <div className="text-sm text-muted">{t("docs.notVerifiedSub")}</div>
+          </div>
+        </Card>
+      )}
       <p className="text-sm font-semibold text-muted">{t("prof.uploadedDocs")}</p>
-      <Card className="divide-y divide-line overflow-hidden">
-        {docs.map(([name, meta]) => (
-          <ListRow key={name} icon={<FileText size={20} />} title={name} sub={meta} right={<CheckCircle2 size={20} className="text-brand" />} />
-        ))}
-      </Card>
-      <Button variant="outline" className="w-full">
-        <Upload size={20} /> {t("prof.uploadDoc")}
-      </Button>
+      {!docs ? (
+        <p className="text-center text-muted">{t("common.loading")}</p>
+      ) : docs.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("docs.empty")}</p>
+      ) : (
+        <Card className="divide-y divide-line overflow-hidden">
+          {docs.map((d) => (
+            <div key={d.name} className="flex items-center gap-2 pr-2">
+              <button type="button" onClick={() => open(d.name)} className="min-w-0 flex-1 text-left">
+                <ListRow icon={<FileText size={20} />} title={label(d.name)} sub={size(d.size)} />
+              </button>
+              <button type="button" aria-label={t("prof.delete")} onClick={() => setToDelete(d.name)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-danger hover:bg-red-50">
+                <Trash2 size={18} />
+              </button>
+            </div>
+          ))}
+        </Card>
+      )}
+      <label className={`flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-brand font-bold text-brand hover:bg-brand-50 ${busy ? "pointer-events-none opacity-60" : ""}`}>
+        <Upload size={20} /> {busy ? t("auth.loading") : t("prof.uploadDoc")}
+        <input
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) upload(f);
+          }}
+        />
+      </label>
+      {error && <p className="text-center text-sm text-danger">{error}</p>}
+      <p className="text-xs text-muted">{t("docs.hint")}</p>
       <p className="flex items-center gap-2 text-sm text-muted">
         <Lock size={15} /> {t("prof.docsPrivate")}
       </p>
+      <ConfirmDelete open={!!toDelete} onCancel={() => setToDelete("")} onConfirm={remove} />
     </Shell>
   );
+}
+
+// ——— Мои настройки (скрытие телефона, отключённые уведомления) ———
+function useMySettings() {
+  const { ready, role } = useStore();
+  const [s, setS] = useState<{ hide_phone: boolean; notify_off: string[] } | null>(null);
+  useEffect(() => {
+    if (!ready || role === "guest") return;
+    supabase.rpc("my_settings").then(({ data }) => {
+      const row = Array.isArray(data) ? data[0] : data;
+      setS(row ?? { hide_phone: false, notify_off: [] });
+    });
+  }, [ready, role]);
+  const save = async (patch: { hide_phone?: boolean; notify_off?: string[] }) => {
+    if (!s) return;
+    const prev = s;
+    setS({ ...s, ...patch });
+    const { error } = await supabase.rpc("set_my_settings", { p_hide_phone: patch.hide_phone ?? null, p_notify_off: patch.notify_off ?? null });
+    if (error) setS(prev);
+  };
+  return { s, save };
 }
 
 // ——— Настройки уведомлений ———
 export function NotificationSettingsPage() {
   const { t } = useI18n();
-  const keys: DictKey[] = ["n.newResponse", "n.serviceRequest", "n.orderStatus", "n.messages", "n.reviews", "n.subscription", "n.newOrdersCat", "n.support", "n.promo"];
-  const [on, setOn] = useState<Record<string, boolean>>(Object.fromEntries(keys.map((k) => [k, k !== "n.promo"])));
-  const [channels, setChannels] = useState({ inApp: true, push: true, email: false });
+  const { role } = useStore();
+  const { s, save } = useMySettings();
+  const pro = role === "master" || role === "company";
+  const cats: [string, DictKey][] = [
+    ["messages", "n.messages"],
+    ...(pro ? ([["requests", "n.serviceRequest"]] as [string, DictKey][]) : []),
+    ["responses", "n.newResponse"],
+    ["deals", "n.orderStatus"],
+    ...(pro ? ([["reviews", "n.reviews"]] as [string, DictKey][]) : []),
+  ];
   return (
-    <Shell title={t("prof.notifications")}>
-      <p className="text-sm font-semibold text-muted">{t("n.channels")}</p>
-      <Card className="divide-y divide-line overflow-hidden">
-        {(
-          [
-            ["inApp", t("n.inApp")],
-            ["push", t("n.push")],
-            ["email", t("n.email")],
-          ] as const
-        ).map(([k, label]) => (
-          <ListRow key={k} title={label} right={<Toggle checked={channels[k]} onChange={(v) => setChannels({ ...channels, [k]: v })} label={label} />} />
-        ))}
-        <ListRow title="WhatsApp" sub={t("common.soon")} right={<Toggle checked={false} onChange={() => {}} label="WhatsApp" />} />
-      </Card>
+    <Shell title={t("prof.notifications")} fallback="/profile/settings">
+      <p className="flex items-start gap-2 rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">
+        <Bell size={16} className="mt-0.5 shrink-0" /> {t("ns.where")}
+      </p>
       <p className="text-sm font-semibold text-muted">{t("prof.notifWhat")}</p>
-      <Card className="divide-y divide-line overflow-hidden">
-        {keys.map((k) => (
-          <ListRow key={k} title={t(k)} right={<Toggle checked={on[k]} onChange={(v) => setOn({ ...on, [k]: v })} label={t(k)} />} />
-        ))}
-      </Card>
+      {!s ? (
+        <p className="text-center text-muted">{t("common.loading")}</p>
+      ) : (
+        <Card className="divide-y divide-line overflow-hidden">
+          {cats.map(([k, label]) => {
+            const on = !s.notify_off.includes(k);
+            return (
+              <ListRow
+                key={k}
+                title={t(label)}
+                right={<Toggle checked={on} onChange={(v) => save({ notify_off: v ? s.notify_off.filter((x) => x !== k) : [...s.notify_off, k] })} label={t(label)} />}
+              />
+            );
+          })}
+        </Card>
+      )}
+      <p className="text-xs text-muted">{t("ns.always")}</p>
     </Shell>
   );
 }
@@ -710,47 +855,33 @@ export function SecurityPage() {
 // ——— Приватность ———
 export function PrivacyPage() {
   const { t } = useI18n();
-  const [open, setOpen] = useState(true);
-  const [show, setShow] = useState({ phone: true, whatsapp: true, photo: true, city: true, about: true, portfolio: true });
-  const [limitIncoming, setLimitIncoming] = useState(false);
-  const fields: [keyof typeof show, DictKey][] = [
-    ["phone", "prof.phone"],
-    ["whatsapp", "prof.whatsapp"],
-    ["photo", "prof.photo"],
-    ["city", "prof.city"],
-    ["about", "prof.about"],
-    ["portfolio", "prof.portfolio"],
-  ];
+  const { role } = useStore();
+  const { s, save } = useMySettings();
+  const pro = role === "master" || role === "company";
   return (
     <Shell title={t("prof.privacy")} fallback="/profile/settings">
-      <p className="text-sm font-semibold text-muted">{t("prof.visibility")}</p>
-      <Card className="divide-y divide-line overflow-hidden">
-        {(
-          [
-            [true, t("prof.open"), t("prof.openSub")],
-            [false, t("prof.closed"), t("prof.closedSub")],
-          ] as const
-        ).map(([value, title, sub]) => (
-          <button type="button" key={title} onClick={() => setOpen(value)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-brand-50/60">
-            <span className="flex-1">
-              <span className="block font-semibold">{title}</span>
-              <span className="text-sm text-muted">{sub}</span>
-            </span>
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${open === value ? "border-brand" : "border-gray-300"}`}>
-              {open === value && <span className="h-3 w-3 rounded-full bg-brand" />}
-            </span>
-          </button>
-        ))}
-      </Card>
-      <p className="text-sm font-semibold text-muted">{t("prof.showInProfile")}</p>
-      <Card className="divide-y divide-line overflow-hidden">
-        {fields.map(([k, label]) => (
-          <ListRow key={k} title={t(label).replace(" (необязательно)", "").replace(" (міндетті емес)", "")} right={<Toggle checked={show[k]} onChange={(v) => setShow({ ...show, [k]: v })} label={t(label)} />} />
-        ))}
-      </Card>
-      <Card className="overflow-hidden">
-        <ListRow title={t("prof.limitIncoming")} right={<Toggle checked={limitIncoming} onChange={setLimitIncoming} label={t("prof.limitIncoming")} />} />
-      </Card>
+      {!pro ? (
+        <p className="flex items-start gap-2 rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">
+          <Lock size={16} className="mt-0.5 shrink-0" /> {t("pv.client")}
+        </p>
+      ) : !s ? (
+        <p className="text-center text-muted">{t("common.loading")}</p>
+      ) : (
+        <>
+          <Card className="overflow-hidden">
+            <ListRow
+              icon={<Phone size={20} />}
+              title={t("pv.showPhone")}
+              sub={t("pv.showPhoneSub")}
+              right={<Toggle checked={!s.hide_phone} onChange={(v) => save({ hide_phone: !v })} label={t("pv.showPhone")} />}
+            />
+          </Card>
+          {s.hide_phone && <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{t("pv.hiddenNote")}</p>}
+        </>
+      )}
+      <p className="flex items-start gap-2 text-sm text-muted">
+        <Shield size={15} className="mt-0.5 shrink-0" /> {t("pv.always")}
+      </p>
     </Shell>
   );
 }

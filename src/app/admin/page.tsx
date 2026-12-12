@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Ban, BarChart3, Check, Flag, KeyRound, Search, ShieldCheck, Users, X } from "lucide-react";
+import { BadgeCheck, Ban, BarChart3, Check, FileText, Flag, KeyRound, Search, ShieldCheck, Users, X } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
 import { BackHeader, Button, Card, PhotoPlaceholder, Segmented, inputCls } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
@@ -345,8 +345,48 @@ function UsersTab() {
               )}
             </div>
           )}
+          {u.account_type === "company" && <UserDocs id={u.id} />}
         </Card>
       ))}
+    </div>
+  );
+}
+
+/* Документы компании: администратор открывает их по временной ссылке */
+function UserDocs({ id }: { id: string }) {
+  const { t } = useI18n();
+  const [files, setFiles] = useState<{ path: string; name: string }[] | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const load = async () => {
+    setOpen(!open);
+    if (files) return;
+    const { data: uid } = await supabase.rpc("admin_user_uid", { p_id: id });
+    if (!uid) return setFiles([]);
+    const { data } = await supabase.storage.from("docs").list(String(uid));
+    setFiles((data ?? []).filter((f) => f.id).map((f) => ({ path: `${uid}/${f.name}`, name: f.name.replace(/^\d+_/, "") })));
+  };
+  const view = async (path: string) => {
+    const { data } = await supabase.storage.from("docs").createSignedUrl(path, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+  };
+
+  return (
+    <div>
+      <button type="button" onClick={load} className="flex items-center gap-1.5 text-sm font-semibold text-brand-dark">
+        <FileText size={15} /> {t("adm.docs")}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-1">
+          {!files && <p className="text-sm text-muted">{t("common.loading")}</p>}
+          {files?.length === 0 && <p className="text-sm text-muted">{t("adm.noDocs")}</p>}
+          {files?.map((f) => (
+            <button key={f.path} type="button" onClick={() => view(f.path)} className="block w-full truncate rounded-xl bg-gray-50 px-3 py-2 text-left text-sm underline">
+              {f.name}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
