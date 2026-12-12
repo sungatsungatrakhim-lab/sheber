@@ -502,10 +502,10 @@ interface ResetRequest {
   user_exists: boolean;
 }
 
-// Временный пароль: 8 символов без похожих букв/цифр (0/O, 1/l), чтобы легко продиктовать
+// Временный пароль: 10 цифр — легко продиктовать, нельзя перепутать большие/маленькие буквы
 function makeTempPassword() {
-  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
-  const arr = new Uint32Array(8);
+  const chars = "0123456789";
+  const arr = new Uint32Array(10);
   crypto.getRandomValues(arr);
   return Array.from(arr, (n) => chars[n % chars.length]).join("");
 }

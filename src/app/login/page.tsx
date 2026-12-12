@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OnbLayout } from "@/components/Onboarding";
 import { LogoMark } from "@/components/Logo";
-import { Button, Field, inputCls } from "@/components/ui";
+import { Button, Field, PasswordInput, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 
@@ -52,7 +52,7 @@ export default function LoginPage() {
           </div>
         </Field>
         <Field label={t("auth.password")}>
-          <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" />
         </Field>
         <div className="-mt-2 text-right">
           <Link href="/forgot" className="text-sm font-semibold text-brand">

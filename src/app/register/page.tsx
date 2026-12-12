@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Calendar, ChevronRight, Info, User } from "lucide-react";
 import { OnbLayout } from "@/components/Onboarding";
-import { Button, Field, inputCls } from "@/components/ui";
+import { Button, Field, PasswordInput, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 
@@ -79,7 +79,7 @@ export default function RegisterPage() {
           </div>
         </Field>
         <Field label={t("auth.password")} hint={<><Info size={14} /> {t("auth.whatsappSoon")}</>}>
-          <input type="password" className={inputCls} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={t("auth.passwordPh")} autoComplete="new-password" />
+          <PasswordInput value={form.password} onChange={(v) => setForm({ ...form, password: v })} placeholder={t("auth.passwordPh")} autoComplete="new-password" />
         </Field>
         <Field label={t("auth.birth")} hint={<><span className="rounded-full border border-muted px-1 text-[10px] font-bold">18+</span> {t("auth.age")}</>}>
           <div className="relative">

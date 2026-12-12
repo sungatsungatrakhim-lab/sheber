@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Crown, Heart, Star, BadgeCheck, Image as ImageIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, Eye, EyeOff, Heart, Star, BadgeCheck, Image as ImageIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { CategoryIcon } from "./CategoryIcon";
 import { useStore } from "@/lib/store";
@@ -341,4 +341,43 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 export function DemoNote() {
   const { t } = useI18n();
   return <p className="py-6 text-center text-xs text-muted">{t("common.demoNote")}</p>;
+}
+
+// Поле пароля с «глазком»: можно посмотреть, что набрано (удобно для временного пароля)
+export function PasswordInput({
+  value,
+  onChange,
+  placeholder,
+  autoComplete = "current-password",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  autoComplete?: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        type={show ? "text" : "password"}
+        className={`${inputCls} pr-12`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+      />
+      <button
+        type="button"
+        onClick={() => setShow(!show)}
+        aria-label={show ? "Скрыть пароль" : "Показать пароль"}
+        aria-pressed={show}
+        className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-brand-50 hover:text-ink"
+      >
+        {show ? <EyeOff size={20} /> : <Eye size={20} />}
+      </button>
+    </div>
+  );
 }

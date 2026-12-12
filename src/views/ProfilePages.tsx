@@ -37,7 +37,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, BackHeader, Button, Card, Field, ListRow, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
+import { Avatar, BackHeader, Button, Card, Field, ListRow, PasswordInput, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
 import { OrderCard, ServiceCard, usePriceText } from "@/components/Cards";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
@@ -842,13 +842,13 @@ export function SecurityPage() {
           <KeyRound size={20} className="text-brand" /> {t("prof.changePassword")}
         </h2>
         <Field label={t("sec.current")}>
-          <input className={inputCls} type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} />
+          <PasswordInput autoComplete="current-password" value={form.current} onChange={(v) => setForm({ ...form, current: v })} />
         </Field>
         <Field label={t("sec.new")}>
-          <input className={inputCls} type="password" autoComplete="new-password" placeholder={t("auth.passwordPh")} value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />
+          <PasswordInput autoComplete="new-password" placeholder={t("auth.passwordPh")} value={form.next} onChange={(v) => setForm({ ...form, next: v })} />
         </Field>
         <Field label={t("sec.repeat")}>
-          <input className={inputCls} type="password" autoComplete="new-password" value={form.repeat} onChange={(e) => setForm({ ...form, repeat: e.target.value })} />
+          <PasswordInput autoComplete="new-password" value={form.repeat} onChange={(v) => setForm({ ...form, repeat: v })} />
         </Field>
         {msg && (
           <p role="alert" className={`rounded-xl p-3 text-center text-sm ${msg.ok ? "bg-brand-50 text-brand-dark" : "bg-red-50 text-danger"}`}>
