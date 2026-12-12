@@ -75,7 +75,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
     priceTo: "",
     negotiable: false,
     city: chosenCity === "all" ? DEFAULT_CITY : chosenCity,
-    district: cityDistricts(chosenCity === "all" ? DEFAULT_CITY : chosenCity)[0]?.ru ?? "",
+    district: "", // район необязательный
     when: "3days" as OrderWhen,
     format: "onsite" as ServiceFormat,
   });
@@ -267,7 +267,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
               <select
                 className={inputCls}
                 value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value, district: cityDistricts(e.target.value)[0]?.ru ?? "" })}
+                onChange={(e) => setForm({ ...form, city: e.target.value, district: "" })}
               >
                 {[...cities]
                   .sort((a, b) => a[lang].localeCompare(b[lang], lang === "kk" ? "kk" : "ru"))
@@ -282,6 +282,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
             {cityDistricts(form.city).length > 0 && (
               <Field label={t("cat.district")}>
                 <select className={inputCls} value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })}>
+                  <option value="">{t("create.noDistrict")}</option>
                   {cityDistricts(form.city).map((d) => (
                     <option key={d.ru} value={d.ru}>
                       {tr(d)}

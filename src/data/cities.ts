@@ -103,8 +103,36 @@ export const DEFAULT_CITY = "uralsk";
 
 export const findCity = (key?: string) => cities.find((c) => c.key === (key || DEFAULT_CITY));
 
-// Районы есть пока только для Уральска; для остальных городов район не спрашиваем
-export const cityDistricts = (key?: string) => ((key || DEFAULT_CITY) === "uralsk" ? districts : []);
+// Районы: официальные районы Астаны, Алматы и Шымкента + список для Уральска.
+// В остальных городах район не спрашиваем. Район везде необязательный.
+const DISTRICTS: Record<string, { ru: string; kk: string }[]> = {
+  uralsk: districts,
+  astana: [
+    { ru: "Алматы", kk: "Алматы" },
+    { ru: "Байконыр", kk: "Байқоңыр" },
+    { ru: "Есиль", kk: "Есіл" },
+    { ru: "Нура", kk: "Нұра" },
+    { ru: "Сарыарка", kk: "Сарыарқа" },
+  ],
+  almaty: [
+    { ru: "Алатауский", kk: "Алатау" },
+    { ru: "Алмалинский", kk: "Алмалы" },
+    { ru: "Ауэзовский", kk: "Әуезов" },
+    { ru: "Бостандыкский", kk: "Бостандық" },
+    { ru: "Жетысуский", kk: "Жетісу" },
+    { ru: "Медеуский", kk: "Медеу" },
+    { ru: "Наурызбайский", kk: "Наурызбай" },
+    { ru: "Турксибский", kk: "Түрксіб" },
+  ],
+  shymkent: [
+    { ru: "Абайский", kk: "Абай" },
+    { ru: "Аль-Фарабийский", kk: "Әл-Фараби" },
+    { ru: "Енбекшинский", kk: "Еңбекші" },
+    { ru: "Каратауский", kk: "Қаратау" },
+    { ru: "Туранский", kk: "Тұран" },
+  ],
+};
+export const cityDistricts = (key?: string) => DISTRICTS[key || DEFAULT_CITY] ?? [];
 
 // Ближайший город по координатам (расстояние по прямой); дальше 150 км — считаем, что города рядом нет
 export function nearestCity(lat: number, lon: number): City | undefined {

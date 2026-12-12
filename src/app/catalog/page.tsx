@@ -90,7 +90,9 @@ function Catalog() {
     return hay.includes(q);
   };
   const catMatch = (subId: string) => (sub ? subId === sub : cats.length === 0 || cats.includes(findSub(subId)?.category.id ?? ""));
-  const districtMatch = (d: { ru: string }) => !filters.district || city === "all" || d.ru.includes(filters.district);
+  // фильтр по району действует, только если такой район есть у выбранного города
+  const districtOn = !!filters.district && cityDistricts(city).some((d) => d.ru === filters.district);
+  const districtMatch = (d: { ru: string }) => !districtOn || d.ru === filters.district;
   const priceMatch = (from?: number, to?: number, negotiable?: boolean) => {
     if (filters.onlyNegotiable) return !!negotiable;
     const min = Number(filters.priceFrom) || 0;
