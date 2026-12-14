@@ -10,7 +10,9 @@ import Link from "next/link";
 import { BadgeCheck, Ban, BarChart3, Check, FileText, Flag, KeyRound, Search, ShieldCheck, Users, X } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
 import { BackHeader, Button, Card, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
-import { loadSettings, formatDate, type PlatformSettings } from "@/lib/settings";
+import { loadSettings, formatDate } from "@/lib/settings";
+import { loadCityConf, type CityConf } from "@/lib/subscription";
+import { cities, findCity } from "@/data/cities";
 import { usePriceText } from "@/components/Cards";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -405,88 +407,264 @@ function addMonths(d: string, n: number) {
 
 function SettingsTab() {
   const { t, lang } = useI18n();
-  const [s, setS] = useState<PlatformSettings | null>(null);
+  const [city, setCity] = useState("all");
+  const [s, setS] = useState<CityConf | null>(null);
+  const [own, setOwn] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => {
-    loadSettings(true).then(setS);
+  const loadOwn = useCallback(async () => {
+    const { data } = await supabase.from("city_settings").select("city");
+    setOwn((data ?? []).map((r: { city: string }) => r.city));
   }, []);
-  if (!s) return <p className="text-center text-muted">{t("common.loading")}</p>;
-
-  const set = (patch: Partial<PlatformSettings>) => {
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadOwn();
+  }, [loadOwn]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setS(null);
     setMsg(null);
-    setS({ ...s, ...patch });
+    loadCityConf(city).then(setS);
+  }, [city]);
+
+  const cityName = (k: string) => (k === "all" ? t("adm.allKz") : (findCity(k)?.[lang] ?? k));
+  const set = (patch: Partial<CityConf>) => {
+    setMsg(null);
+    if (s) setS({ ...s, ...patch });
   };
   const save = async () => {
+    if (!s) return;
     if (s.free_end < s.free_start) return setMsg({ ok: false, text: t("adm.badDates") });
     setBusy(true);
-    const { error } = await supabase.rpc("admin_update_settings", {
+    const { error } = await supabase.rpc("admin_set_city_settings", {
+      p_city: city,
       p_master_price: s.master_price,
       p_company_price: s.company_price,
       p_free_enabled: s.free_enabled,
       p_free_start: s.free_start,
       p_free_end: s.free_end,
+      p_paid_enabled: s.paid_enabled,
     });
     setBusy(false);
     if (error) return setMsg({ ok: false, text: t("deal.errGeneric") });
-    await loadSettings(true); // обновляем цены во всём приложении
+    await loadSettings(true);
+    loadOwn();
+    loadCityConf(city).then(setS);
     setMsg({ ok: true, text: t("adm.saved") });
+  };
+  const reset = async () => {
+    setBusy(true);
+    await supabase.rpc("admin_reset_city_settings", { p_city: city });
+    setBusy(false);
+    loadOwn();
+    loadCityConf(city).then(setS);
+    setMsg({ ok: true, text: t("adm.resetDone") });
   };
   const price = (v: string) => Math.min(1000000, Number(v.replace(/\D/g, "")) || 0);
 
   return (
     <div className="space-y-3">
-      <Card className="space-y-3 p-4">
-        <div className="font-bold">{t("adm.prices")}</div>
-        <div className="grid grid-cols-2 gap-3">
-          <label>
-            <span className="mb-1 block text-sm font-semibold">{t("sub.master")}, ₸</span>
-            <input className={inputCls} inputMode="numeric" value={s.master_price} onChange={(e) => set({ master_price: price(e.target.value) })} />
-          </label>
-          <label>
-            <span className="mb-1 block text-sm font-semibold">{t("sub.company")}, ₸</span>
-            <input className={inputCls} inputMode="numeric" value={s.company_price} onChange={(e) => set({ company_price: price(e.target.value) })} />
-          </label>
-        </div>
+      <Card className="space-y-2 p-4">
+        <span className="block text-sm font-semibold">{t("adm.settingsFor")}</span>
+        <select className={inputCls} value={city} onChange={(e) => setCity(e.target.value)}>
+          <option value="all">{t("adm.allKz")}</option>
+          {[...cities]
+            .sort((a, b) => a[lang].localeCompare(b[lang], lang === "kk" ? "kk" : "ru"))
+            .map((c) => (
+              <option key={c.key} value={c.key}>
+                {c[lang]}
+                {own.includes(c.key) ? ` — ${t("adm.ownMark")}` : ""}
+              </option>
+            ))}
+        </select>
+        {own.length > 0 && (
+          <p className="text-xs text-muted">
+            {t("adm.ownList")}: {own.map(cityName).join(", ")}
+          </p>
+        )}
+        {city !== "all" && s && !s.own && <p className="rounded-xl bg-amber-50 p-2 text-sm text-amber-900">{t("adm.usesCommon")}</p>}
+        {city === "all" && <p className="text-xs text-muted">{t("adm.commonHint")}</p>}
       </Card>
 
-      <Card className="space-y-3 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="font-bold">{t("adm.freePeriod")}</div>
-          <Toggle checked={s.free_enabled} onChange={(v) => set({ free_enabled: v })} label={t("adm.freeOn")} />
+      {!s ? (
+        <p className="text-center text-muted">{t("common.loading")}</p>
+      ) : (
+        <>
+          <Card className="space-y-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="font-bold">{t("adm.paidOn")}</div>
+                <div className="text-xs text-muted">{s.paid_enabled ? t("adm.paidOnHint") : t("adm.paidOffHint")}</div>
+              </div>
+              <Toggle checked={s.paid_enabled} onChange={(v) => set({ paid_enabled: v })} label={t("adm.paidOn")} />
+            </div>
+            <div className="font-bold">{t("adm.prices")}</div>
+            <div className="grid grid-cols-2 gap-3">
+              <label>
+                <span className="mb-1 block text-sm font-semibold">{t("sub.master")}, ₸</span>
+                <input className={inputCls} inputMode="numeric" value={s.master_price} onChange={(e) => set({ master_price: price(e.target.value) })} />
+              </label>
+              <label>
+                <span className="mb-1 block text-sm font-semibold">{t("sub.company")}, ₸</span>
+                <input className={inputCls} inputMode="numeric" value={s.company_price} onChange={(e) => set({ company_price: price(e.target.value) })} />
+              </label>
+            </div>
+          </Card>
+
+          <Card className="space-y-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="font-bold">{t("adm.freePeriod")}</div>
+              <Toggle checked={s.free_enabled} onChange={(v) => set({ free_enabled: v })} label={t("adm.freeOn")} />
+            </div>
+            <div className={`space-y-3 ${s.free_enabled ? "" : "pointer-events-none opacity-50"}`}>
+              <div className="grid grid-cols-2 gap-3">
+                <label>
+                  <span className="mb-1 block text-sm font-semibold">{t("adm.freeStart")}</span>
+                  <input type="date" className={inputCls} value={s.free_start} onChange={(e) => e.target.value && set({ free_start: e.target.value })} />
+                </label>
+                <label>
+                  <span className="mb-1 block text-sm font-semibold">{t("adm.freeEnd")}</span>
+                  <input type="date" className={inputCls} value={s.free_end} min={s.free_start} onChange={(e) => e.target.value && set({ free_end: e.target.value })} />
+                </label>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <Button size="sm" variant="outline" onClick={() => set({ free_end: addMonths(s.free_end, -1) })}>
+                  {t("adm.minusMonth")}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => set({ free_end: addMonths(s.free_end, 1) })}>
+                  {t("adm.plusMonth")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const today = new Date().toISOString().slice(0, 10);
+                    set({ free_enabled: true, free_start: today, free_end: addMonths(today, 3) });
+                  }}
+                >
+                  {t("adm.restart")}
+                </Button>
+              </div>
+              <p className="rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">
+                <b>{t("sub.freeUntil").replace("{date}", formatDate(s.free_end, lang))}</b>
+                <span className="block">{t("adm.freeHint")}</span>
+              </p>
+            </div>
+          </Card>
+
+          {msg && <p className={`text-center text-sm font-semibold ${msg.ok ? "text-brand-dark" : "text-danger"}`}>{msg.text}</p>}
+          <Button className="w-full" disabled={busy} onClick={save}>
+            {busy ? t("auth.loading") : city === "all" ? t("adm.saveCommon") : `${t("adm.save")}: ${cityName(city)}`}
+          </Button>
+          {city !== "all" && s.own && (
+            <Button variant="outline" className="w-full" disabled={busy} onClick={reset}>
+              {t("adm.resetCity")}
+            </Button>
+          )}
+        </>
+      )}
+
+      <Guarantees />
+    </div>
+  );
+}
+
+/* Гарантия «первые N специалистов города получают M месяцев бесплатно» */
+interface GuaranteeRow {
+  city: string;
+  max_count: number;
+  months: number;
+  enabled: boolean;
+  used: number;
+}
+
+function Guarantees() {
+  const { t, lang } = useI18n();
+  const [rows, setRows] = useState<GuaranteeRow[] | null>(null);
+  const [edit, setEdit] = useState<{ city: string; max: number; months: number; enabled: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc("admin_guarantees");
+    setRows((data as GuaranteeRow[]) ?? []);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  const save = async () => {
+    if (!edit) return;
+    setBusy(true);
+    await supabase.rpc("admin_set_guarantee", { p_city: edit.city, p_max: Math.max(1, edit.max), p_months: Math.min(24, Math.max(1, edit.months)), p_enabled: edit.enabled });
+    setBusy(false);
+    setEdit(null);
+    load();
+  };
+  const num = (v: string) => Number(v.replace(/\D/g, "")) || 0;
+
+  return (
+    <Card className="space-y-3 p-4">
+      <div>
+        <div className="font-bold">{t("adm.guarantees")}</div>
+        <div className="text-xs text-muted">{t("adm.guaranteesHint")}</div>
+      </div>
+      {rows?.map((g) => (
+        <div key={g.city} className="flex items-center justify-between gap-2 rounded-2xl border border-line p-3">
+          <div className="min-w-0">
+            <div className="font-semibold">
+              {findCity(g.city)?.[lang]} {!g.enabled && <span className="text-xs text-muted">· {t("adm.off")}</span>}
+            </div>
+            <div className="text-sm text-muted">
+              {t("adm.guaranteeRow").replace("{used}", String(g.used)).replace("{max}", String(g.max_count)).replace("{months}", String(g.months))}
+            </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setEdit({ city: g.city, max: g.max_count, months: g.months, enabled: g.enabled })}>
+            {t("prof.editBtn")}
+          </Button>
         </div>
-        <div className={`space-y-3 ${s.free_enabled ? "" : "pointer-events-none opacity-50"}`}>
-          <div className="grid grid-cols-2 gap-3">
+      ))}
+      {edit ? (
+        <div className="space-y-2 rounded-2xl bg-brand-50 p-3">
+          <select className={inputCls} value={edit.city} onChange={(e) => setEdit({ ...edit, city: e.target.value })}>
+            {[...cities]
+              .sort((a, b) => a[lang].localeCompare(b[lang], lang === "kk" ? "kk" : "ru"))
+              .map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c[lang]}
+                </option>
+              ))}
+          </select>
+          <div className="grid grid-cols-2 gap-2">
             <label>
-              <span className="mb-1 block text-sm font-semibold">{t("adm.freeStart")}</span>
-              <input type="date" className={inputCls} value={s.free_start} onChange={(e) => e.target.value && set({ free_start: e.target.value })} />
+              <span className="mb-1 block text-sm font-semibold">{t("adm.gMax")}</span>
+              <input className={inputCls} inputMode="numeric" value={edit.max} onChange={(e) => setEdit({ ...edit, max: num(e.target.value) })} />
             </label>
             <label>
-              <span className="mb-1 block text-sm font-semibold">{t("adm.freeEnd")}</span>
-              <input type="date" className={inputCls} value={s.free_end} min={s.free_start} onChange={(e) => e.target.value && set({ free_end: e.target.value })} />
+              <span className="mb-1 block text-sm font-semibold">{t("adm.gMonths")}</span>
+              <input className={inputCls} inputMode="numeric" value={edit.months} onChange={(e) => setEdit({ ...edit, months: num(e.target.value) })} />
             </label>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold">{t("adm.gEnabled")}</span>
+            <Toggle checked={edit.enabled} onChange={(v) => setEdit({ ...edit, enabled: v })} label={t("adm.gEnabled")} />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button size="sm" variant="outline" onClick={() => set({ free_end: addMonths(s.free_end, -1) })}>
-              {t("adm.minusMonth")}
+            <Button size="sm" disabled={busy} onClick={save}>
+              {t("adm.save")}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => set({ free_end: addMonths(s.free_end, 1) })}>
-              {t("adm.plusMonth")}
+            <Button size="sm" variant="ghost" onClick={() => setEdit(null)}>
+              {t("common.cancel")}
             </Button>
           </div>
-          <p className="rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">
-            <b>{t("sub.freeUntil").replace("{date}", formatDate(s.free_end, lang))}</b>
-            <span className="block">{t("adm.freeHint")}</span>
-          </p>
         </div>
-      </Card>
-
-      {msg && <p className={`text-center text-sm font-semibold ${msg.ok ? "text-brand-dark" : "text-danger"}`}>{msg.text}</p>}
-      <Button className="w-full" disabled={busy} onClick={save}>
-        {busy ? t("auth.loading") : t("adm.save")}
-      </Button>
-    </div>
+      ) : (
+        <Button size="sm" variant="outline" className="w-full" onClick={() => setEdit({ city: "uralsk", max: 100, months: 3, enabled: true })}>
+          {t("adm.gAdd")}
+        </Button>
+      )}
+    </Card>
   );
 }
 

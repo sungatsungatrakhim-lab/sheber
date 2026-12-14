@@ -23,7 +23,8 @@ interface MyProfile {
 
 interface StoreCtx {
   role: Role;
-  setRole: (r: Role) => Promise<void>;
+  // смена тарифа: "user" — отключить, master/company — подключить в городе city
+  setRole: (r: Role, city?: string) => Promise<{ status: "active" | "payment_required" | "error"; until?: string; price?: number }>;
   profile: MyProfile;
   myId: string | null;
   setName: (name: string) => Promise<void>;
@@ -132,13 +133,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     isBlocked: !!me?.blocked,
 
     // Выбор тарифа. Пока без оплаты: тариф включается сразу (оплату подключим следующим этапом)
-    setRole: async (r) => {
-      if (!me || r === "guest") return;
-      const { error } = await supabase.from("profiles").update({ account_type: r }).eq("id", me.id);
-      if (!error) {
+    setRole: async (r, city) => {
+      if (!me || r === "guest") return { status: "error" as const };
+      if (r === "user") {
+        const { error } = await supabase.rpc("cancel_plan");
+        if (error) return { status: "error" as const };
+        setMe({ ...me, type: r });
+        reload();
+        return { status: "active" as const };
+      }
+      const { data, error } = await supabase.rpc("choose_plan", { p_plan: r, p_city: city || "uralsk" });
+      if (error || !data) return { status: "error" as const };
+      if (data.status === "active") {
         setMe({ ...me, type: r });
         reload();
       }
+      return data;
     },
 
     setName: async (name) => {

@@ -28,12 +28,15 @@ import { Avatar, Button, Card, ListRow, Rating, Verified } from "@/components/ui
 import { useData } from "@/lib/data";
 import { useDeals } from "@/lib/deals";
 import { SupportButton } from "@/components/SupportButton";
+import { MyPlanStatus } from "@/components/PlanStatus";
+import { useMySubscription } from "@/lib/subscription";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 
 export default function ProfilePage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { role, signOut, profile, myId, ready, isBlocked } = useStore();
+  const { sub } = useMySubscription(ready && (role === "master" || role === "company"));
   const { findPerson, services, orders } = useData();
   const { incoming } = useDeals();
   const me = myId ? findPerson(myId) : undefined;
@@ -72,6 +75,11 @@ export default function ProfilePage() {
     <AppShell>
       <Page className="max-w-2xl space-y-4 pt-4">
         <h1 className="text-2xl font-extrabold">{t("prof.title")}</h1>
+        {sub && !sub.active && (
+          <Link href="/profile/subscription" className="block">
+            <MyPlanStatus sub={sub} />
+          </Link>
+        )}
         {isBlocked && (
           <div role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-danger">
             <b>{t("deal.errBlocked")}</b>
@@ -120,9 +128,17 @@ export default function ProfilePage() {
                 <Crown size={28} className="text-amber-500" />
                 <div className="flex-1">
                   <div className="font-bold">{role === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
-                  <div className="text-sm text-muted">{t("prof.tariffActive")}</div>
+                  <div className="text-sm text-muted">
+                    {!sub
+                      ? "…"
+                      : !sub.active
+                        ? t("plan.inactive")
+                        : sub.until
+                          ? t("plan.activeUntil").replace("{date}", new Date(sub.until).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU"))
+                          : t("plan.activeNoLimit")}
+                  </div>
                 </div>
-                <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>
+                {sub?.active && <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>}
               </Card>
             </Link>
             <div className={`grid gap-3 ${role === "company" ? "grid-cols-4" : "grid-cols-3"}`}>

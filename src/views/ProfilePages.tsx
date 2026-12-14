@@ -44,7 +44,9 @@ import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { cities, findCity, placeLabel } from "@/data/cities";
 import { useCity } from "@/lib/city";
 import { passwordChecks, passwordProblem } from "@/lib/password";
-import { formatDate, formatTenge, useSettings } from "@/lib/settings";
+import { formatTenge } from "@/lib/settings";
+import { useCityConf, useMySubscription } from "@/lib/subscription";
+import { CityOffer, MyPlanStatus } from "@/components/PlanStatus";
 import { canPostServices, useStore } from "@/lib/store";
 import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
@@ -467,9 +469,23 @@ export function FavoritesPage() {
 // ——— Подписка и тарифы ———
 export function SubscriptionManagePage() {
   const { t, lang } = useI18n();
-  const st = useSettings();
-  const { role, setRole } = useStore();
+  const { role, setRole, ready } = useStore();
+  const { sub, reload } = useMySubscription(ready && role !== "guest");
+  const { conf, guarantee } = useCityConf(sub?.city ?? "uralsk");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
   const current = role === "company" ? "company" : "master";
+
+  const choose = async (plan: "master" | "company") => {
+    setBusy(true);
+    setMsg("");
+    const res = await setRole(plan, sub?.city);
+    setBusy(false);
+    if (res.status === "payment_required") setMsg(t("plan.payRequired").replace("{price}", formatTenge(res.price ?? 0)));
+    else if (res.status === "error") setMsg(t("plan.error"));
+    reload();
+  };
+
   return (
     <Shell title={t("prof.subscription")}>
       <p className="text-sm font-semibold text-muted">{t("prof.selectedTariff")}</p>
@@ -477,33 +493,38 @@ export function SubscriptionManagePage() {
         <Crown size={30} className="text-amber-500" />
         <div className="flex-1">
           <div className="font-bold">{current === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
-          <div className="text-sm text-muted">{st.freeNow ? t("sub.freeUntil").replace("{date}", formatDate(st.free_end, lang)) : t("sub.freeNow")}</div>
+          <div className="text-sm text-muted">{findCity(sub?.city)?.[lang]}</div>
         </div>
-        <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>
+        {sub?.active && <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>}
       </Card>
+      <MyPlanStatus sub={sub} />
+      {sub && !sub.active && (
+        <Button className="w-full" disabled={busy} onClick={() => choose(current)}>
+          {t("plan.renew")}
+        </Button>
+      )}
       <p className="text-sm font-semibold text-muted">{t("prof.availableTariffs")}</p>
       {(
         [
-          ["master", t("sub.master"), formatTenge(st.master_price), t("sub.m1")],
-          ["company", t("sub.company"), formatTenge(st.company_price), t("sub.c1")],
+          ["master", t("sub.master"), formatTenge(conf?.master_price ?? 2000), t("sub.m1")],
+          ["company", t("sub.company"), formatTenge(conf?.company_price ?? 4000), t("sub.c1")],
         ] as const
-      ).map(([id, name, price, sub]) => (
-        <button type="button" key={id} onClick={() => setRole(id)} className={`flex w-full items-center gap-3 rounded-3xl border-2 bg-white p-4 text-left ${current === id ? "border-brand" : "border-line"}`}>
+      ).map(([id, name, price, subText]) => (
+        <button type="button" key={id} disabled={busy} onClick={() => id !== current && choose(id)} className={`flex w-full items-center gap-3 rounded-3xl border-2 bg-white p-4 text-left ${current === id ? "border-brand" : "border-line"}`}>
           {id === "master" ? <User size={24} className="text-brand" /> : <Building2 size={24} className="text-brand" />}
           <div className="flex-1">
             <div className="font-bold">
               {name} · {price} {t("sub.perMonth")}
             </div>
-            <div className="text-sm text-muted">{sub}</div>
+            <div className="text-sm text-muted">{subText}</div>
           </div>
           <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${current === id ? "border-brand" : "border-gray-300"}`}>
             {current === id && <span className="h-3 w-3 rounded-full bg-brand" />}
           </span>
         </button>
       ))}
-      <p className="flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-        <Info size={16} className="mt-0.5 shrink-0" /> {t("sub.paySoon")}
-      </p>
+      {msg && <p className="rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{msg}</p>}
+      <CityOffer conf={conf} guarantee={guarantee} />
     </Shell>
   );
 }

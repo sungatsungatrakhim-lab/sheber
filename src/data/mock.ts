@@ -42,7 +42,7 @@ export interface Service {
   createdAt: number; // для сортировки «новые»
 }
 
-export type ListingStatus = "pending" | "approved" | "rejected";
+export type ListingStatus = "pending" | "approved" | "rejected" | "archived";
 
 export type OrderWhen = "urgent" | "today" | "tomorrow" | "3days" | "7days" | "any";
 

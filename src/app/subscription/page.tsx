@@ -1,20 +1,29 @@
 "use client";
 
-// Выбор тарифа. Цены и бесплатный период задаются в админке (таблица settings).
-// Оплата подключится позже — сейчас тариф включается сразу.
+// Выбор тарифа. Цены, бесплатный период и платная подписка задаются в админке по каждому городу.
+// Сервер (choose_plan) сам решает: тариф бесплатный (период / гарантия / город бесплатный) или нужна оплата.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Check, Crown, Gift, Info } from "lucide-react";
+import { Building2, Check, Crown } from "lucide-react";
 import { OnbLayout } from "@/components/Onboarding";
 import { Button, Segmented } from "@/components/ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
-import { formatDate, formatTenge, useSettings } from "@/lib/settings";
+import { formatTenge } from "@/lib/settings";
+import { useCity } from "@/lib/city";
+import { useCityConf } from "@/lib/subscription";
+import { CityOffer } from "@/components/PlanStatus";
+import { cities, DEFAULT_CITY } from "@/data/cities";
+import { inputCls } from "@/components/ui";
 
 export default function SubscriptionPage() {
   const { t, lang } = useI18n();
-  const st = useSettings();
+  const { city: headerCity } = useCity();
+  const [city, setCity] = useState(headerCity === "all" ? DEFAULT_CITY : headerCity);
+  const { conf, guarantee } = useCityConf(city);
+  const [msg, setMsg] = useState("");
+  const st = { master_price: conf?.master_price ?? 2000, company_price: conf?.company_price ?? 4000 };
   const { setRole, role, ready } = useStore();
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -74,19 +83,24 @@ export default function SubscriptionPage() {
         })}
       </div>
 
-      {st.freeNow ? (
-        <p className="mt-4 flex items-start gap-2 rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">
-          <Gift size={16} className="mt-0.5 shrink-0" />
-          <span>
-            <b>{t("sub.freeUntil").replace("{date}", formatDate(st.free_end, lang))}</b>
-            <span className="block">{t("sub.freeUntilSub")}</span>
-          </span>
-        </p>
-      ) : (
-      <p className="mt-4 flex items-start gap-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-        <Info size={16} className="mt-0.5 shrink-0" /> {t("sub.paySoon")}
-      </p>
-      )}
+      <label className="mt-4 block">
+        <span className="mb-1.5 block text-sm font-semibold">{t("plan.city")}</span>
+        <select className={inputCls} value={city} onChange={(e) => setCity(e.target.value)}>
+          {[...cities]
+            .sort((a, b) => a[lang].localeCompare(b[lang], lang === "kk" ? "kk" : "ru"))
+            .map((c) => (
+              <option key={c.key} value={c.key}>
+                {c[lang]}
+              </option>
+            ))}
+        </select>
+      </label>
+
+      <div className="mt-3">
+        <CityOffer conf={conf} guarantee={guarantee} />
+      </div>
+
+      {msg && <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{msg}</p>}
 
       <div className="mt-6 space-y-3">
         <Button
@@ -98,8 +112,12 @@ export default function SubscriptionPage() {
               return;
             }
             setBusy(true);
-            await setRole(plan);
-            router.push("/profile");
+            setMsg("");
+            const res = await setRole(plan, city);
+            setBusy(false);
+            if (res.status === "active") router.push("/profile");
+            else if (res.status === "payment_required") setMsg(t("plan.payRequired").replace("{price}", formatTenge(res.price ?? 0)));
+            else setMsg(t("plan.error"));
           }}
         >
           {t("sub.choose")}
