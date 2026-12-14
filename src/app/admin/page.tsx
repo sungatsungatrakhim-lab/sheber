@@ -14,13 +14,14 @@ import { loadSettings, formatDate } from "@/lib/settings";
 import { loadCityConf, type CityConf } from "@/lib/subscription";
 import { cities, findCity } from "@/data/cities";
 import { usePriceText } from "@/components/Cards";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { useData } from "@/lib/data";
 import { supabase, formatPhone } from "@/lib/supabase";
 import { findSub } from "@/data/catalog";
+import { LADDER, VIOLATION_KINDS, type ViolationKind } from "@/lib/violations";
 
-type Tab = "moderation" | "reports" | "users" | "passwords" | "settings" | "stats";
+type Tab = "moderation" | "reports" | "users" | "violations" | "passwords" | "settings" | "stats";
 
 export default function AdminPage() {
   const { t } = useI18n();
@@ -30,7 +31,7 @@ export default function AdminPage() {
     // открыть нужную вкладку по ссылке из уведомления (/admin?tab=passwords)
     const q = new URLSearchParams(window.location.search).get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q === "passwords" || q === "reports" || q === "users" || q === "settings" || q === "stats") setTab(q);
+    if (q === "passwords" || q === "reports" || q === "users" || q === "violations" || q === "settings" || q === "stats") setTab(q);
   }, []);
   const { services, orders } = useData();
   const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
@@ -61,6 +62,7 @@ export default function AdminPage() {
             { value: "moderation", label: t("adm.tabModeration"), count: pending },
             { value: "reports", label: t("adm.tabReports") },
             { value: "users", label: t("adm.tabUsers") },
+            { value: "violations", label: t("adm.tabViolations") },
             { value: "passwords", label: t("adm.tabPasswords") },
             { value: "settings", label: t("adm.tabSettings") },
             { value: "stats", label: t("adm.tabStats") },
@@ -69,6 +71,7 @@ export default function AdminPage() {
         {tab === "moderation" && <Moderation />}
         {tab === "reports" && <Reports />}
         {tab === "users" && <UsersTab />}
+        {tab === "violations" && <ViolationsTab />}
         {tab === "passwords" && <Passwords />}
         {tab === "settings" && <SettingsTab />}
         {tab === "stats" && <Stats />}
@@ -220,6 +223,10 @@ function Reports() {
   if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
   const shown = list.filter((r) => (showResolved ? r.status === "resolved" : r.status === "new"));
 
+  // кому назначать санкцию: самому пользователю или автору объявления
+  const reportedUser = (r: Report) =>
+    r.target_kind === "user" ? r.target_id : r.target_kind === "service" ? services.find((s) => s.id === r.target_id)?.ownerId : orders.find((o) => o.id === r.target_id)?.customerId;
+
   const targetLabel = (r: Report) => {
     if (r.target_kind === "user") return { title: findPerson(r.target_id)?.name ?? "—", href: null as string | null };
     const item = r.target_kind === "service" ? services.find((s) => s.id === r.target_id) : orders.find((o) => o.id === r.target_id);
@@ -258,9 +265,12 @@ function Reports() {
               {t("adm.from")}: {findPerson(r.reporter_id)?.name ?? "—"}
             </div>
             {r.status === "new" && (
-              <Button size="sm" variant="outline" onClick={() => resolve(r.id)}>
-                <Check size={16} /> {t("adm.markResolved")}
-              </Button>
+              <>
+                <Button size="sm" variant="outline" onClick={() => resolve(r.id)}>
+                  <Check size={16} /> {t("adm.markResolved")}
+                </Button>
+                {reportedUser(r) && <SanctionForm userId={reportedUser(r)!} reportId={r.id} onDone={load} />}
+              </>
             )}
           </Card>
         );
@@ -350,6 +360,7 @@ function UsersTab() {
               )}
             </div>
           )}
+          {!u.is_admin && <SanctionForm userId={u.id} onDone={() => load(q)} />}
           {u.account_type === "company" && <UserDocs id={u.id} />}
         </Card>
       ))}
@@ -665,6 +676,149 @@ function Guarantees() {
         </Button>
       )}
     </Card>
+  );
+}
+
+/* ---------- Санкции ---------- */
+
+function SanctionForm({ userId, reportId, onDone }: { userId: string; reportId?: string | number; onDone?: () => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<ViolationKind>("rude");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState("");
+
+  const apply = async () => {
+    setBusy(true);
+    const { data, error } = await supabase.rpc("admin_apply_violation", { p_user: userId, p_kind: kind, p_note: note, p_report: reportId != null ? Number(reportId) : null });
+    setBusy(false);
+    if (error) return setDone(t("deal.errGeneric"));
+    setDone(t("adm.sanctionDone").replace("{sanction}", t(`vs.${data.sanction}` as DictKey)));
+    setOpen(false);
+    setNote("");
+    onDone?.();
+  };
+
+  if (!open)
+    return (
+      <div>
+        <Button size="sm" variant="outline" className="w-full" onClick={() => setOpen(true)}>
+          <Flag size={15} /> {t("adm.sanction")}
+        </Button>
+        {done && <p className="mt-1 text-center text-sm font-semibold text-brand-dark">{done}</p>}
+      </div>
+    );
+  return (
+    <div className="space-y-2 rounded-2xl border border-line p-3">
+      <div className="text-sm font-bold">{t("adm.sanctionWhat")}</div>
+      {VIOLATION_KINDS.map((k) => (
+        <label key={k} className={`flex cursor-pointer items-start gap-2 rounded-xl p-2 ${kind === k ? "bg-brand-50" : ""}`}>
+          <input type="radio" name={`vk-${userId}`} checked={kind === k} onChange={() => setKind(k)} className="mt-1" />
+          <span>
+            <span className="block text-sm font-semibold">{t(`vk.${k}` as DictKey)}</span>
+            <span className="block text-xs text-muted">{LADDER[k].map((s) => t(`vs.${s}` as DictKey)).join(" → ")}</span>
+          </span>
+        </label>
+      ))}
+      <textarea className={`${inputCls} h-20 resize-none py-2 text-sm`} maxLength={500} placeholder={t("adm.sanctionNote")} value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className="grid grid-cols-2 gap-2">
+        <Button size="sm" variant="danger" disabled={busy} onClick={apply}>
+          {t("adm.sanctionApply")}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+          {t("common.cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+interface ViolationRow {
+  id: number;
+  user_id: string;
+  user_name: string;
+  kind: string;
+  sanction: string;
+  until: string | null;
+  note: string | null;
+  created_at: string;
+  revoked_at: string | null;
+  appeal_id: number | null;
+  appeal_text: string | null;
+  appeal_status: "new" | "accepted" | "rejected" | null;
+}
+
+function ViolationsTab() {
+  const { t } = useI18n();
+  const [list, setList] = useState<ViolationRow[] | null>(null);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc("admin_violations", { p_user: null });
+    setList((data as ViolationRow[]) ?? []);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  const call = async (fn: string, args: Record<string, unknown>) => {
+    setBusy(true);
+    await supabase.rpc(fn, args);
+    setBusy(false);
+    load();
+  };
+  const when = (iso: string) => new Date(iso).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" });
+
+  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (list.length === 0) return <Empty icon={<ShieldCheck size={40} />} text={t("adm.noViolations")} />;
+  return (
+    <div className="space-y-3">
+      {list.map((v) => (
+        <Card key={v.id} className={`space-y-2 p-4 ${v.revoked_at ? "opacity-60" : ""} ${v.appeal_status === "new" ? "border-amber-300" : ""}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="font-bold">{v.user_name}</div>
+              <div className="text-sm">{t(`vk.${v.kind}` as DictKey)}</div>
+              <div className={`text-sm font-semibold ${v.sanction === "warning" ? "text-amber-700" : "text-danger"}`}>
+                {t(`vs.${v.sanction}` as DictKey)}
+                {v.until && !v.revoked_at ? ` · ${t("vio.until").replace("{date}", when(v.until))}` : ""}
+              </div>
+            </div>
+            <span className="shrink-0 text-xs text-muted">{when(v.created_at)}</span>
+          </div>
+          {v.note && <p className="rounded-xl bg-page p-2 text-sm">{v.note}</p>}
+          {v.revoked_at && <p className="text-sm font-semibold text-brand-dark">{t("vio.revoked")}</p>}
+          {v.appeal_text && (
+            <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm">
+              <b>{t("adm.appealFrom")}:</b> «{v.appeal_text}»
+              {v.appeal_status === "new" ? (
+                <>
+                  <input className={inputCls} placeholder={t("adm.answerPh")} value={answers[v.appeal_id!] ?? ""} onChange={(e) => setAnswers({ ...answers, [v.appeal_id!]: e.target.value })} />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button size="sm" disabled={busy} onClick={() => call("admin_resolve_appeal", { p_id: v.appeal_id, p_accept: true, p_answer: answers[v.appeal_id!] ?? "" })}>
+                      {t("adm.accept")}
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => call("admin_resolve_appeal", { p_id: v.appeal_id, p_accept: false, p_answer: answers[v.appeal_id!] ?? "" })}>
+                      {t("adm.reject")}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <span className="block font-semibold">{v.appeal_status === "accepted" ? t("vio.appealAccepted") : t("vio.appealRejected")}</span>
+              )}
+            </div>
+          )}
+          {!v.revoked_at && v.appeal_status !== "new" && (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => call("admin_revoke_violation", { p_id: v.id })}>
+              {t("adm.revoke")}
+            </Button>
+          )}
+        </Card>
+      ))}
+    </div>
   );
 }
 

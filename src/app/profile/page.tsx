@@ -2,7 +2,8 @@
 
 // Профиль: 3 варианта (пользователь, мастер, компания) + экран для гостя
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import {
   BarChart3,
@@ -30,13 +31,19 @@ import { useDeals } from "@/lib/deals";
 import { SupportButton } from "@/components/SupportButton";
 import { MyPlanStatus } from "@/components/PlanStatus";
 import { useMySubscription } from "@/lib/subscription";
-import { useI18n } from "@/lib/i18n";
+import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 
 export default function ProfilePage() {
   const { t, lang } = useI18n();
   const { role, signOut, profile, myId, ready, isBlocked } = useStore();
   const { sub } = useMySubscription(ready && (role === "master" || role === "company"));
+  // причина и срок блокировки
+  const [block, setBlock] = useState<{ until: string | null; reason: string | null } | null>(null);
+  useEffect(() => {
+    if (!isBlocked) return;
+    supabase.rpc("my_block").then(({ data }) => setBlock(data ?? null));
+  }, [isBlocked]);
   const { findPerson, services, orders } = useData();
   const { incoming } = useDeals();
   const me = myId ? findPerson(myId) : undefined;
@@ -82,8 +89,16 @@ export default function ProfilePage() {
         )}
         {isBlocked && (
           <div role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-danger">
-            <b>{t("deal.errBlocked")}</b>
+            <b>{block?.until ? t("vio.blockedUntil").replace("{date}", new Date(block.until).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-RU", { dateStyle: "medium", timeStyle: "short" })) : t("vio.blockedForever")}</b>
+            {block?.reason && hasKey(`vk.${block.reason}` as DictKey) && (
+              <span className="block">
+                {t("vio.reason")}: {t(`vk.${block.reason}` as DictKey)}
+              </span>
+            )}
             <span className="block">{t("blocked.sub")}</span>
+            <Link href="/profile/violations" className="mt-2 block font-bold underline">
+              {t("vio.details")}
+            </Link>
             <SupportButton className="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-white font-bold text-danger">
               {t("support.write")}
             </SupportButton>

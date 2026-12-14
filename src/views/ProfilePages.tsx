@@ -58,7 +58,7 @@ import { fillTemplate, useNotifications } from "@/lib/notifications";
 import { formatChatTime } from "@/lib/chats";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
 
-function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
+export function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
   const { role, ready } = useStore();
   const { t } = useI18n();
   // Разделы профиля доступны только после входа
@@ -993,7 +993,16 @@ export function NotificationsFeedPage() {
           {items.map((n) => {
             const Icon = icons[n.kind] ?? Bell;
             const key = `n.${n.kind}` as DictKey;
-            const text = fillTemplate(hasKey(key) ? t(key) : t("n.unknown"), n.params);
+            // для санкций переводим ключи нарушения/санкции в понятный текст
+            const params: Record<string, unknown> = { ...(n.params as Record<string, unknown>) };
+            if (n.kind === "sanction") {
+              const vk = `vk.${params.kind}` as DictKey;
+              const vs = `vs.${params.sanction}` as DictKey;
+              params.kind = hasKey(vk) ? t(vk) : params.kind;
+              params.sanction = (hasKey(vs) ? t(vs) : params.sanction) + (params.until ? ` (${t("vio.until").replace("{date}", String(params.until))})` : "");
+            }
+            if (n.kind === "appeal_result") params.result = t(params.accepted ? "ap.accepted" : "ap.rejected");
+            const text = fillTemplate(hasKey(key) ? t(key) : t("n.unknown"), params as typeof n.params);
             return (
               <div key={n.id} className={n.readAt ? "" : "bg-brand-50/60"}>
                 <ListRow icon={<Icon size={20} />} title={text} sub={when(n.createdAt)} href={n.link ?? undefined} />
