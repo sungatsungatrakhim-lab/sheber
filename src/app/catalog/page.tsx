@@ -16,6 +16,7 @@ import { cityDistricts } from "@/data/cities";
 import { useCity } from "@/lib/city";
 import type { OrderWhen } from "@/data/mock";
 import { isPublic, useData } from "@/lib/data";
+import { ScrollRow } from "@/components/ScrollRow";
 
 type Tab = "services" | "orders";
 type PhotoFilter = "all" | "with" | "without";
@@ -221,7 +222,7 @@ function Catalog() {
         </div>
 
         {/* Категории (можно выбрать несколько) */}
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <ScrollRow className="-mx-4 flex gap-2 px-4 pb-1 sm:mx-0 sm:px-0">
           {categories.map((c) => {
             const on = cats.includes(c.id);
             return (
@@ -249,7 +250,7 @@ function Catalog() {
             </span>
             <span className="text-[11px] font-semibold leading-tight">{t("cat.allCategories")}</span>
           </Link>
-        </div>
+        </ScrollRow>
 
         {/* Подкатегории выбранной категории — сузить поиск одним нажатием */}
         {cats.length === 1 && (() => {
@@ -263,7 +264,7 @@ function Catalog() {
               on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand-200"
             }`;
           return (
-            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={tr(cat.name)}>
+            <ScrollRow className="-mx-4 flex gap-2 px-4 pb-1 sm:mx-0 sm:px-0" role="group" ariaLabel={tr(cat.name)}>
               <button type="button" onClick={() => setSub("")} aria-pressed={!sub} className={chip(!sub)}>
                 {t("cat.allInCategory")}
               </button>
@@ -284,7 +285,7 @@ function Catalog() {
               ))}
               {/* отступ в конце ряда: последняя кнопка не прилипает к краю */}
               <span aria-hidden="true" className="w-1 shrink-0" />
-            </div>
+            </ScrollRow>
           );
         })()}
 

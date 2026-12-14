@@ -40,7 +40,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
     <div className="min-h-screen">
       {header && (
         <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
-          <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4">
+          <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
             <Link href="/" aria-label="Шебер">
               <Logo />
             </Link>
@@ -147,5 +147,5 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
 
 // Обёртка для внутренних страниц: тот же нижний отступ и ширина
 export function Page({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-auto w-full max-w-5xl px-4 ${className}`}>{children}</div>;
+  return <div className={`mx-auto w-full max-w-6xl px-4 ${className}`}>{children}</div>;
 }

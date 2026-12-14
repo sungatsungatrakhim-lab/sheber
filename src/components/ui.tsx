@@ -10,6 +10,7 @@ import { CategoryIcon } from "./CategoryIcon";
 import { useStore } from "@/lib/store";
 import { useData } from "@/lib/data";
 import { useI18n } from "@/lib/i18n";
+import { ScrollRow } from "./ScrollRow";
 
 type BtnVariant = "primary" | "outline" | "ghost" | "danger" | "soft";
 
@@ -304,7 +305,7 @@ export function Segmented<T extends string>({
   options: { value: T; label: string; count?: number }[];
 }) {
   return (
-    <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-2xl bg-brand-50 p-1" role="tablist">
+    <ScrollRow className="flex gap-1 rounded-2xl bg-brand-50 p-1" role="tablist" fade="from-brand-50">
       {options.map((o) => (
         <button type="button"
           key={o.value}
@@ -321,7 +322,7 @@ export function Segmented<T extends string>({
           )}
         </button>
       ))}
-    </div>
+    </ScrollRow>
   );
 }
 

@@ -14,6 +14,7 @@ import { useStore } from "@/lib/store";
 import { categories } from "@/data/catalog";
 import { isPublic, useData } from "@/lib/data";
 import { useCity } from "@/lib/city";
+import { ScrollRow } from "@/components/ScrollRow";
 
 export default function HomePage() {
   const { t, tr } = useI18n();
@@ -99,7 +100,7 @@ export default function HomePage() {
         {/* Категории */}
         <section>
           <SectionTitle title={t("home.categories")} href="/catalog/categories" />
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+          <ScrollRow className="-mx-4 flex gap-3 px-4 pb-1 sm:mx-0 sm:px-0">
             {categories.map((c) => (
               <Link
                 key={c.id}
@@ -112,7 +113,7 @@ export default function HomePage() {
                 <span className="line-clamp-3 text-[12px] font-semibold leading-tight [hyphens:auto]">{tr(c.name)}</span>
               </Link>
             ))}
-          </div>
+          </ScrollRow>
         </section>
 
         {/* Рекомендации */}
