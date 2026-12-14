@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { Check, CheckCheck, ChevronLeft, ChevronRight, MoreHorizontal, Phone, Send } from "lucide-react";
-import { Avatar, PhotoPlaceholder } from "@/components/ui";
+import { Avatar, PhotoPlaceholder, Rating } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
 import { LoadingPage } from "@/components/Loading";
 import { useI18n } from "@/lib/i18n";
@@ -161,6 +161,8 @@ export function ChatView({ id }: { id: string }) {
           <Avatar name={person.name} size={40} company={person.type === "company"} personId={supportForUser ? undefined : chat.otherId} />
           <div className="min-w-0 flex-1">
             <div className="truncate font-bold">{person.name}</div>
+            {/* мастер видит рейтинг заказчика */}
+            {!isSupport && person.type === "user" && !!person.reviews && <Rating rating={person.rating} reviews={person.reviews} small />}
             {ref && <div className="truncate text-xs text-muted">{tr(ref.title)}</div>}
             {isSupport && !supportForUser && <div className="truncate text-xs text-muted">{t("support.forUser")}</div>}
           </div>

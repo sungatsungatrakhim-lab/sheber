@@ -67,7 +67,7 @@ export function ServiceView({ id }: { id: string }) {
     } catch {}
   };
   const found = findSub(service.subId);
-  const ownerReviews = reviews.filter((r) => r.targetId === owner.id);
+  const ownerReviews = reviews.filter((r) => r.targetId === owner.id && r.published !== false);
 
   return (
     <AppShell header={false}>
@@ -127,15 +127,16 @@ export function ServiceView({ id }: { id: string }) {
 
           <Card className="p-4">
             <h2 className="mb-3 font-bold">{owner.type === "company" ? t("card.companyLabel") : t("card.master")}</h2>
-            <div className="flex items-center gap-3">
+            <Link href={`/pros/${service.ownerId}`} className="flex items-center gap-3 rounded-2xl hover:bg-brand-50">
               <Avatar name={owner.name} size={52} company={owner.type === "company"} personId={service.ownerId} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1 font-bold">
                   {owner.name} {owner.verified && <Verified />}
                 </div>
                 <Rating rating={owner.rating} reviews={owner.reviews} />
+                <span className="text-sm font-semibold text-brand-dark">{t("pro.open")} ›</span>
               </div>
-            </div>
+            </Link>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-brand-50 p-3">
                 <div className="flex items-center gap-1.5 text-xl font-extrabold text-brand-dark">

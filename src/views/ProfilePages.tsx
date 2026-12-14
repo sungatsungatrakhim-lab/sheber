@@ -37,7 +37,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, BackHeader, Button, Card, Field, ListRow, PasswordInput, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
+import { Avatar, BackHeader, Button, Card, FavButton, Field, ListRow, PasswordInput, PhotoPlaceholder, Rating, Segmented, Toggle, Verified, inputCls } from "@/components/ui";
 import { OrderCard, ServiceCard, usePriceText } from "@/components/Cards";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
@@ -444,10 +444,12 @@ export function MyOrdersPage() {
 export function FavoritesPage() {
   const { t } = useI18n();
   const { favorites } = useStore();
-  const { services, orders } = useData();
-  const [tab, setTab] = useState<"services" | "orders">("services");
+  const { services, orders, people } = useData();
+  const [tab, setTab] = useState<"services" | "orders" | "pros">("services");
   const favServices = services.filter((s) => favorites.includes(s.id));
   const favOrders = orders.filter((o) => favorites.includes(o.id));
+  // избранные мастера хранятся с приставкой «pro:» к id профиля
+  const favPros = people.filter((p) => favorites.includes(`pro:${p.id}`));
   return (
     <Shell title={t("prof.favorites")}>
       <Segmented
@@ -456,11 +458,30 @@ export function FavoritesPage() {
         options={[
           { value: "services", label: t("cat.services"), count: favServices.length },
           { value: "orders", label: t("cat.orders"), count: favOrders.length },
+          { value: "pros", label: t("pro.favTab"), count: favPros.length },
         ]}
       />
       <div className="space-y-3">
-        {tab === "services" ? favServices.map((s) => <ServiceCard key={s.id} service={s} />) : favOrders.map((o) => <OrderCard key={o.id} order={o} />)}
-        {(tab === "services" ? favServices : favOrders).length === 0 && <p className="rounded-3xl bg-white p-8 text-center text-muted">—</p>}
+        {tab === "services" && favServices.map((s) => <ServiceCard key={s.id} service={s} />)}
+        {tab === "orders" && favOrders.map((o) => <OrderCard key={o.id} order={o} />)}
+        {tab === "pros" &&
+          favPros.map((p) => (
+            <Link key={p.id} href={`/pros/${p.id}`} className="block">
+              <Card className="flex items-center gap-3 p-4 hover:border-brand-200">
+                <Avatar name={p.name} size={52} company={p.type === "company"} personId={p.id} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1 font-bold">
+                    {p.name} {p.verified && <Verified />}
+                  </div>
+                  <Rating rating={p.rating} reviews={p.reviews} />
+                </div>
+                <FavButton id={`pro:${p.id}`} />
+              </Card>
+            </Link>
+          ))}
+        {(tab === "services" ? favServices : tab === "orders" ? favOrders : favPros).length === 0 && (
+          <p className="rounded-3xl bg-white p-8 text-center text-muted">{tab === "pros" ? t("pro.favEmpty") : "—"}</p>
+        )}
       </div>
     </Shell>
   );

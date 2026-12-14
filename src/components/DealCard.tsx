@@ -41,7 +41,7 @@ export function DealCard({ deal, compact = false }: { deal: Deal; compact?: bool
 
   const iAmPro = deal.proId === myId;
   const other = findPerson(iAmPro ? deal.clientId : deal.proId);
-  const myReview = reviews.find((r) => r.dealId === deal.id);
+  const myReview = reviews.find((r) => r.dealId === deal.id && r.authorId === myId);
   const [stars, setStars] = useState(myReview?.rating ?? 5);
   const [text, setText] = useState(myReview?.text.ru ?? "");
   const st = statusStyle[deal.status];
@@ -130,15 +130,18 @@ export function DealCard({ deal, compact = false }: { deal: Deal; compact?: bool
           </div>
         )}
 
-        {/* Отзыв — только заказчик завершённого заказа */}
-        {deal.status === "completed" && !iAmPro && !reviewOpen && (
+        {/* Отзыв — обе стороны завершённого заказа: заказчик о мастере, мастер о заказчике */}
+        {deal.status === "completed" && !reviewOpen && (
           <div className="flex items-center justify-between gap-2 rounded-2xl bg-brand-50 p-3">
             {myReview ? (
-              <span className="flex items-center gap-1 text-sm font-semibold">
-                {t("deal.yourReview")}: <Star size={15} className="fill-amber-400 text-amber-400" /> {myReview.rating}
+              <span className="text-sm font-semibold">
+                <span className="flex items-center gap-1">
+                  {t("deal.yourReview")}: <Star size={15} className="fill-amber-400 text-amber-400" /> {myReview.rating}
+                </span>
+                {myReview.published === false && <span className="block text-xs font-normal text-muted">{t("rev.pending")}</span>}
               </span>
             ) : (
-              <span className="text-sm font-semibold text-brand-dark">{t("deal.leaveReviewHint")}</span>
+              <span className="text-sm font-semibold text-brand-dark">{iAmPro ? t("rev.rateClientHint") : t("deal.leaveReviewHint")}</span>
             )}
             <Button size="sm" onClick={() => setReviewOpen(true)}>
               {myReview ? t("prof.editBtn") : t("deal.leaveReview")}

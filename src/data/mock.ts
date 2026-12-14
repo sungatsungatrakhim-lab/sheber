@@ -79,6 +79,8 @@ export interface Review {
   text: Text;
   date: string;
   dealId?: string; // отзыв по завершённому заказу
+  authorId?: string;
+  published?: boolean; // false — ждёт оценки второй стороны (видит только автор)
 }
 
 export interface ChatMessage {

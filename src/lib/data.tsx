@@ -86,7 +86,7 @@ function mapOrder(r: any, responses: string[]): Order {
 function mapReview(r: any): Review {
   const d = new Date(r.created_at);
   const date = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
-  return { id: r.id, targetId: r.target_id, author: r.author_name, rating: r.rating, text: txt(r.text, r.text_kk), date, dealId: r.deal_id ?? undefined };
+  return { id: r.id, targetId: r.target_id, author: r.author_name, rating: r.rating, text: txt(r.text, r.text_kk), date, dealId: r.deal_id ?? undefined, authorId: r.author_id ?? undefined, published: r.published_at != null };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

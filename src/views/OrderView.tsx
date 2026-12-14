@@ -114,7 +114,11 @@ export function OrderView({ id }: { id: string }) {
                 <Avatar name={customer.name} size={48} personId={order.customerId} />
                 <div>
                   <div className="font-bold">{customer.name}</div>
-                  <div className="text-sm text-muted">{t("card.userSince")}</div>
+                  {"reviews" in customer && customer.reviews ? (
+                    <Rating rating={customer.rating} reviews={customer.reviews} small />
+                  ) : (
+                    <div className="text-sm text-muted">{t("card.userSince")}</div>
+                  )}
                 </div>
               </div>
             </Card>
