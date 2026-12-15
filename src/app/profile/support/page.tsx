@@ -1,5 +1,5 @@
-import { SupportPage } from "@/views/ProfilePages";
+import { HelpCenter } from "@/views/HelpCenter";
 
 export default function Page() {
-  return <SupportPage />;
+  return <HelpCenter fallback="/profile" />;
 }

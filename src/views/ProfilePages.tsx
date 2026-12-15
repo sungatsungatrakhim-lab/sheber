@@ -53,7 +53,6 @@ import { useData } from "@/lib/data";
 import { phoneToEmail, supabase, withThumbs } from "@/lib/supabase";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AvatarUpload } from "@/components/AvatarUpload";
-import { SupportButton } from "@/components/SupportButton";
 import { fillTemplate, useNotifications } from "@/lib/notifications";
 import { formatChatTime } from "@/lib/chats";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
@@ -881,35 +880,6 @@ export function NotificationSettingsPage() {
 }
 
 // ——— Поддержка ———
-export function SupportPage() {
-  const { t } = useI18n();
-  const faq = [1, 2, 3, 4] as const;
-  return (
-    <Shell title={t("prof.support")}>
-      <Card className="space-y-3 p-5 text-center">
-        <MessageCircle size={40} className="mx-auto text-brand" />
-        <p className="font-bold">{t("support.title")}</p>
-        <p className="text-sm text-muted">{t("support.sub")}</p>
-        <SupportButton className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark">
-          <MessageCircle size={20} /> {t("support.write")}
-        </SupportButton>
-      </Card>
-      <h2 className="pt-2 font-bold">{t("prof.faq")}</h2>
-      <Card className="divide-y divide-line overflow-hidden">
-        {faq.map((n) => (
-          <details key={n} className="group px-4 py-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">
-              {t(`faq.q${n}` as DictKey)}
-              <ChevronRight size={18} className="shrink-0 text-muted transition group-open:rotate-90" />
-            </summary>
-            <p className="mt-2 text-sm text-muted">{t(`faq.a${n}` as DictKey)}</p>
-          </details>
-        ))}
-      </Card>
-    </Shell>
-  );
-}
-
 // ——— Настройки ———
 export function SettingsPage() {
   const { t, lang } = useI18n();

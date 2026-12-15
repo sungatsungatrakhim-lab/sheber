@@ -3,13 +3,14 @@
 // Форма размещения заказа или услуги. После отправки объявление идёт на модерацию.
 // Правила из ТЗ: одна подкатегория на объявление, до 10 фото, цена «от/до» или «договорная».
 
-import { useRef, useState, type FormEvent } from "react";
-import { Camera, CircleCheck, Info, X } from "lucide-react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { Camera, CircleCheck, Info, Sparkles, X } from "lucide-react";
 import { AppShell, Page } from "./AppShell";
 import { BackHeader, Button, Field, Segmented, Toggle, inputCls } from "./ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
-import { categories } from "@/data/catalog";
+import { categories, findSub } from "@/data/catalog";
+import { suggestSub } from "@/lib/suggest";
 import { cities, cityDistricts, DEFAULT_CITY } from "@/data/cities";
 import { useCity } from "@/lib/city";
 import type { OrderWhen, ServiceFormat } from "@/data/mock";
@@ -81,6 +82,11 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
   });
 
   const category = categories.find((c) => c.id === form.categoryId);
+
+  // Подсказка категории по названию и описанию (сама ничего не выбирает)
+  const [dismissed, setDismissed] = useState("");
+  const suggested = useMemo(() => suggestSub(`${form.title} ${form.description}`), [form.title, form.description]);
+  const hint = suggested && suggested !== form.subId && suggested !== dismissed ? findSub(suggested) : null;
   const blocked = mode === "service" && !canPostServices(role);
 
   const addFiles = async (list: File[]) => {
@@ -247,6 +253,25 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
                 placeholder={mode === "order" ? t("create.descPh") : t("create.descPhService")}
               />
             </Field>
+
+            {hint && (
+              <div className="rounded-2xl border border-brand/30 bg-brand-50 p-3">
+                <p className="flex items-start gap-2 text-sm">
+                  <Sparkles size={18} className="mt-0.5 shrink-0 text-brand" />
+                  <span>
+                    <b>{t("sug.looksLike")}</b> {tr(hint.category.name)} › {tr(hint.sub.name)}
+                  </span>
+                </p>
+                <div className="mt-2 flex gap-2 pl-6">
+                  <Button className="h-9 px-4 text-sm" onClick={() => setForm({ ...form, categoryId: hint.category.id, subId: hint.sub.id })}>
+                    {t("sug.choose")}
+                  </Button>
+                  <button type="button" className="h-9 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-white" onClick={() => setDismissed(suggested ?? "")}>
+                    {t("sug.other")}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
