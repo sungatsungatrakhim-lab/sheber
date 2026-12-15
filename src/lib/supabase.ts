@@ -38,3 +38,13 @@ export function photoUrl(path: string) {
   if (path.startsWith("http")) return path;
   return supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;
 }
+
+// Казахстанский мобильный номер: +7 и код оператора (700–708, 747, 750–751, 760–764, 771, 775–778).
+// Принимает 10 цифр без +7 или 11 цифр с 7/8 в начале. Такая же проверка стоит в базе.
+const KZ_MOBILE = /^7(70[0-8]|747|75[01]|76[0-4]|771|77[5-8])\d{7}$/;
+export function isKzMobile(phone: string) {
+  let d = phone.replace(/\D/g, "");
+  if (d.length === 10) d = "7" + d;
+  if (d.length === 11 && d.startsWith("8")) d = "7" + d.slice(1);
+  return KZ_MOBILE.test(d);
+}

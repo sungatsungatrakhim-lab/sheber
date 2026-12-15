@@ -2,7 +2,7 @@
 
 // Статус модерации объявления — виден только автору
 
-import { Archive, Clock, CircleCheck, CircleX } from "lucide-react";
+import { Archive, Clock, CircleCheck, CircleX, Hourglass } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import type { ListingStatus } from "@/data/mock";
 
@@ -14,6 +14,7 @@ export function StatusBadge({ status }: { status?: ListingStatus }) {
     approved: { cls: "bg-brand-50 text-brand-dark", Icon: CircleCheck, key: "st.approved" },
     rejected: { cls: "bg-red-50 text-danger", Icon: CircleX, key: "st.rejected" },
     archived: { cls: "bg-gray-100 text-muted", Icon: Archive, key: "st.archived" },
+    expired: { cls: "bg-amber-50 text-amber-800", Icon: Hourglass, key: "st.expired" },
   } as const;
   const { cls, Icon, key } = map[status];
   return (

@@ -13,8 +13,9 @@ import { Button, Field, PasswordInput, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { passwordChecks, passwordProblem } from "@/lib/password";
+import { isKzMobile } from "@/lib/supabase";
 
-const errKey = { exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
+const errKey = { bad_phone: "auth.errPhoneKz", exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
 
 function ageFrom(dateStr: string) {
   const d = new Date(dateStr);
@@ -38,6 +39,10 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!form.name || form.phone.replace(/\D/g, "").length < 10 || !form.password || !form.birth || !form.agree) {
       setError(t("auth.errFill"));
+      return;
+    }
+    if (!isKzMobile(form.phone)) {
+      setError(t("auth.errPhoneKz"));
       return;
     }
     const pw = passwordProblem(form.password);

@@ -4,10 +4,10 @@
 
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
-import { Briefcase, Calendar, Star } from "lucide-react";
+import { Briefcase, Calendar, Info, Star, Tag } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, BackHeader, Card, FavButton, Rating, Verified } from "@/components/ui";
-import { ServiceCard } from "@/components/Cards";
+import { ServiceCard, usePriceText } from "@/components/Cards";
 import { ReportButton } from "@/components/ReportButton";
 import { LoadingPage } from "@/components/Loading";
 import { isPublic, useData } from "@/lib/data";
@@ -17,15 +17,20 @@ import { supabase } from "@/lib/supabase";
 export function ProView({ id }: { id: string }) {
   const { t, tr } = useI18n();
   const { findPerson, services, reviews, loading } = useData();
+  const price = usePriceText();
   const [about, setAbout] = useState("");
+  const [prices, setPrices] = useState<{ name: string; from?: number; to?: number }[]>([]);
 
   useEffect(() => {
     supabase
       .from("profiles")
-      .select("about")
+      .select("about,price_list")
       .eq("id", id)
       .maybeSingle()
-      .then(({ data }) => setAbout(data?.about ?? ""));
+      .then(({ data }) => {
+        setAbout(data?.about ?? "");
+        setPrices(Array.isArray(data?.price_list) ? data.price_list : []);
+      });
   }, [id]);
 
   if (loading) return <LoadingPage />;
@@ -65,6 +70,25 @@ export function ProView({ id }: { id: string }) {
           </div>
           {about && <p className="mt-4 whitespace-pre-line leading-relaxed text-ink/90">{about}</p>}
         </Card>
+
+        {prices.length > 0 && (
+          <Card className="p-4">
+            <h2 className="mb-2 flex items-center gap-1.5 font-bold">
+              <Tag size={18} className="text-brand" /> {t("pr.title")}
+            </h2>
+            <ul className="divide-y divide-line">
+              {prices.map((p, i) => (
+                <li key={i} className="flex items-baseline justify-between gap-3 py-2">
+                  <span className="min-w-0">{p.name}</span>
+                  <b className="shrink-0 text-brand-dark">{price(p.from, p.to)}</b>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
+              <Info size={14} className="mt-0.5 shrink-0" /> {t("pr.public")}
+            </p>
+          </Card>
+        )}
 
         <section>
           <h2 className="mb-2 font-bold">

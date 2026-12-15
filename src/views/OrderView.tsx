@@ -16,6 +16,7 @@ import { findSub } from "@/data/catalog";
 import { useData } from "@/lib/data";
 import { LoadingPage } from "@/components/Loading";
 import { RejectNote, StatusBadge } from "@/components/StatusBadge";
+import { OrderTimer } from "@/components/OrderTimer";
 import { WriteButton } from "@/components/WriteButton";
 import { dealErrorKey, isActive, useDeals } from "@/lib/deals";
 import { DealCard } from "@/components/DealCard";
@@ -79,6 +80,7 @@ export function OrderView({ id }: { id: string }) {
           </Card>
 
           {isMine && <RejectNote status={order.status} reason={order.rejectReason} />}
+          {isMine && <OrderTimer order={order} />}
 
           {/* Мой заказ с исполнителем по этому объявлению (запрос/в работе/завершён) */}
           {deals

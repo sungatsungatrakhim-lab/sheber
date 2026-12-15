@@ -57,6 +57,7 @@ import { SupportButton } from "@/components/SupportButton";
 import { fillTemplate, useNotifications } from "@/lib/notifications";
 import { formatChatTime } from "@/lib/chats";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
+import { OrderTimer } from "@/components/OrderTimer";
 
 export function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
   const { role, ready } = useStore();
@@ -120,12 +121,58 @@ export function PersonalPage() {
 }
 
 // ——— Редактирование профиля ———
+// ——— Ориентировочные цены в анкете мастера/компании (дополнение заказчика, п. 4) ———
+type PriceRow = { name: string; from: string; to: string };
+
+function PriceListEditor({ rows, onChange }: { rows: PriceRow[]; onChange: (r: PriceRow[]) => void }) {
+  const { t } = useI18n();
+  const set = (i: number, patch: Partial<PriceRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const digits = (v: string) => v.replace(/\D/g, "").slice(0, 9);
+  return (
+    <section className="space-y-3 rounded-3xl border border-line p-4">
+      <div>
+        <h2 className="font-bold">{t("pr.title")}</h2>
+        <p className="mt-1 flex items-start gap-1.5 text-sm text-muted">
+          <Info size={15} className="mt-0.5 shrink-0" /> {t("pr.hint")}
+        </p>
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="space-y-2 rounded-2xl bg-brand-50/50 p-2.5">
+          <div className="flex gap-2">
+            <input className={inputCls} maxLength={80} placeholder={t("pr.namePh")} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
+            <button
+              type="button"
+              aria-label={t("prof.delete")}
+              onClick={() => onChange(rows.filter((_, j) => j !== i))}
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-danger hover:bg-red-50"
+            >
+              <Trash2 size={18} />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <input className={inputCls} inputMode="numeric" placeholder={t("pr.from")} value={r.from} onChange={(e) => set(i, { from: digits(e.target.value) })} />
+            <input className={inputCls} inputMode="numeric" placeholder={t("pr.to")} value={r.to} onChange={(e) => set(i, { to: digits(e.target.value) })} />
+          </div>
+        </div>
+      ))}
+      {rows.length < 20 && (
+        <Button variant="outline" className="w-full" onClick={() => onChange([...rows, { name: "", from: "", to: "" }])}>
+          <Plus size={18} /> {t("pr.add")}
+        </Button>
+      )}
+      <p className="text-xs text-muted">{t("pr.note")}</p>
+    </section>
+  );
+}
+
 export function EditPage() {
   const { t, lang } = useI18n();
   const { city, setCity } = useCity();
   const router = useRouter();
   const { profile, updateProfile, ready, role } = useStore();
   const [form, setForm] = useState({ name: "", email: "", birthIso: "", about: "" });
+  const [prices, setPrices] = useState<PriceRow[]>([]);
+  const isPro = canPostServices(role);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -136,6 +183,15 @@ export function EditPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setForm({ name: profile.name, email: profile.email, birthIso: profile.birthIso, about: profile.about });
     setLoaded(true);
+    supabase
+      .from("profiles")
+      .select("price_list")
+      .eq("id", profile.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        const list = (data?.price_list ?? []) as { name: string; from?: number; to?: number }[];
+        setPrices(list.map((x) => ({ name: x.name, from: x.from?.toString() ?? "", to: x.to?.toString() ?? "" })));
+      });
   }, [ready, loaded, profile]);
 
   // Дата рождения не позже, чем 18 лет назад (ТЗ)
@@ -146,9 +202,20 @@ export function EditPage() {
   })();
 
   const save = async () => {
+    const rows = prices.filter((p) => p.name.trim());
+    if (rows.some((p) => p.from && p.to && Number(p.to) < Number(p.from))) return setError(t("pr.err"));
     setBusy(true);
     setError("");
     const err = await updateProfile(form);
+    if (!err && isPro) {
+      const { error: pe } = await supabase.rpc("set_my_prices", {
+        p_items: rows.map((p) => ({ name: p.name.trim(), from: p.from ? Number(p.from) : null, to: p.to ? Number(p.to) : null })),
+      });
+      if (pe) {
+        setBusy(false);
+        return setError(pe.message.includes("bad_prices") ? t("pr.err") : t("create.errSave"));
+      }
+    }
     setBusy(false);
     if (!err) return router.push("/profile/personal");
     setError(
@@ -197,6 +264,7 @@ export function EditPage() {
           onChange={(e) => setForm({ ...form, about: e.target.value })}
         />
       </Field>
+      {isPro && <PriceListEditor rows={prices} onChange={setPrices} />}
       <p className="text-xs text-muted">{t("prof.phoneNote")}</p>
       {error && <p role="alert" className="text-center text-sm text-danger">{error}</p>}
       <Button className="w-full" disabled={busy || !form.name.trim()} onClick={save}>
@@ -331,13 +399,15 @@ function useDelete(table: "services" | "orders", reload: () => Promise<void>) {
   };
 }
 
-function ItemActions({ editHref, onDelete }: { editHref: string; onDelete: () => void }) {
+function ItemActions({ editHref, onDelete }: { editHref?: string; onDelete: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-2">
-      <Link href={editHref} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-brand-50 text-sm font-semibold text-brand-dark hover:bg-brand-100">
-        <Pencil size={16} /> {t("prof.editBtn")}
-      </Link>
+    <div className={`mt-2 grid gap-2 border-t border-line pt-2 ${editHref ? "grid-cols-2" : "grid-cols-1"}`}>
+      {editHref && (
+        <Link href={editHref} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-brand-50 text-sm font-semibold text-brand-dark hover:bg-brand-100">
+          <Pencil size={16} /> {t("prof.editBtn")}
+        </Link>
+      )}
       <button type="button" onClick={onDelete} className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-red-50 text-sm font-semibold text-danger hover:bg-red-100">
         <Trash2 size={16} /> {t("prof.delete")}
       </button>
@@ -359,9 +429,9 @@ export function MyOrdersPage() {
   const { orders, findPerson, reload } = useData();
   const del = useDelete("orders", reload);
   const mine = orders.filter((o) => o.customerId === myId);
-  // Активные — одобрены и не закрыты; на модерации — ждут проверки или отклонены; завершённые — закрыты
-  const active = mine.filter((o) => o.status === "approved" && !o.closedAt);
-  const moderation = mine.filter((o) => o.status !== "approved" && !o.closedAt);
+  // Активные — одобрены (или срок истёк и ждут продления) и не закрыты; на модерации — ждут проверки или отклонены; завершённые — закрыты
+  const active = mine.filter((o) => (o.status === "approved" || o.status === "expired") && !o.closedAt);
+  const moderation = mine.filter((o) => o.status !== "approved" && o.status !== "expired" && !o.closedAt);
   const done = mine.filter((o) => !!o.closedAt);
   const open = active.length + moderation.filter((o) => o.status === "pending").length; // считаются в лимит 3
   const list = tab === "active" ? active : tab === "moderation" ? moderation : done;
@@ -421,15 +491,22 @@ export function MyOrdersPage() {
                       </div>
                     )}
                   </div>
-                  {tab === "active" && !executor && (
+                  {tab === "active" && !executor && o.status !== "expired" && (
                     <span className="shrink-0 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-dark">
                       {o.responses.length > 0 ? `${t("prof.responses")}: ${o.responses.length}` : t("prof.waiting")}
                     </span>
                   )}
                 </div>
               </Link>
-              {/* Завершённый заказ не редактируется (ТЗ: закрытый заказ открыть повторно нельзя) */}
-              {tab !== "done" && !executor && <ItemActions editHref={`/orders/${o.id}/edit`} onDelete={() => del.ask(o.id, o.photoPaths)} />}
+              {tab === "active" && (
+                <div className="px-1.5 pb-1">
+                  <OrderTimer order={o} />
+                </div>
+              )}
+              {/* Завершённый заказ не редактируется (ТЗ: закрытый заказ открыть повторно нельзя); просроченный — только продлить или удалить */}
+              {tab !== "done" && !executor && (
+                <ItemActions editHref={o.status === "expired" ? undefined : `/orders/${o.id}/edit`} onDelete={() => del.ask(o.id, o.photoPaths)} />
+              )}
             </Card>
           );
         })}

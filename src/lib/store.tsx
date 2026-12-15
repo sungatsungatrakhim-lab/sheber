@@ -52,6 +52,8 @@ function authError(message: string) {
   if (m.includes("invalid login") || m.includes("invalid credentials")) return "wrong";
   if (m.includes("email not confirmed")) return "confirm";
   if (m.includes("password")) return "weak";
+  // Номер не прошёл проверку в базе (не казахстанский мобильный)
+  if (m.includes("bad_phone") || m.includes("database error saving new user")) return "bad_phone";
   return "network";
 }
 

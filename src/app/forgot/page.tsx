@@ -7,7 +7,7 @@ import { CheckCircle2 } from "lucide-react";
 import { OnbLayout } from "@/components/Onboarding";
 import { Button, Field, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
-import { supabase } from "@/lib/supabase";
+import { isKzMobile, supabase } from "@/lib/supabase";
 
 export default function ForgotPage() {
   const { t } = useI18n();
@@ -21,6 +21,7 @@ export default function ForgotPage() {
     e.preventDefault();
     const digits = phone.replace(/\D/g, "");
     if (digits.length !== 10) return setError(t("fp.errPhone"));
+    if (!isKzMobile(digits)) return setError(t("auth.errPhoneKz"));
     setBusy(true);
     setError("");
     const { error: err } = await supabase.rpc("request_password_reset", { p_phone: "7" + digits, p_name: name });

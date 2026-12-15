@@ -42,7 +42,7 @@ export interface Service {
   createdAt: number; // для сортировки «новые»
 }
 
-export type ListingStatus = "pending" | "approved" | "rejected" | "archived";
+export type ListingStatus = "pending" | "approved" | "rejected" | "archived" | "expired";
 
 export type OrderWhen = "urgent" | "today" | "tomorrow" | "3days" | "7days" | "any";
 
@@ -66,6 +66,9 @@ export interface Order {
   responsesCount?: number;
   chosenId?: string;
   closedAt?: number; // заказ завершён или отменён
+  activeUntil?: number; // до какого момента заказ в каталоге (7 дней после одобрения)
+  extended?: boolean; // бесплатное продление уже использовано
+  offerUntil?: number; // срок истёк: до этого момента можно продлить, потом заказ удалится
   status?: ListingStatus;
   rejectReason?: string;
   createdAt: number;
