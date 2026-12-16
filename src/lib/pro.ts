@@ -48,8 +48,19 @@ export function useMyPro(enabled: boolean) {
     setMy((data as MyPro) ?? null);
   }, []);
   useEffect(() => {
+    if (!enabled) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (enabled) load();
+    load();
+    // обновляем, когда пользователь возвращается на вкладку (например, после выдачи PRO в админке)
+    const onShow = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", onShow);
+      window.removeEventListener("pageshow", onShow);
+    };
   }, [enabled, load]);
   return { my, reload: load };
 }

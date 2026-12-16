@@ -294,6 +294,11 @@ export function MyServicesPage() {
   const active = mine.filter((s) => s.status === "approved");
   const moderation = mine.filter((s) => s.status !== "approved");
   const { my, reload: reloadPro } = useMyPro(canPostServices(role));
+  // список услуг обновился (одобрили, продвинули) — обновляем и данные PRO
+  const activeKey = active.map((s) => s.id).join(",");
+  useEffect(() => {
+    if (canPostServices(role)) reloadPro();
+  }, [activeKey, role, reloadPro]);
   const limit = my?.plan?.max_services ?? (role === "company" ? 6 : 3);
   const list = tab === "active" ? active : tab === "moderation" ? moderation : [];
   const del = useDelete("services", reload);
