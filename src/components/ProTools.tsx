@@ -1,0 +1,95 @@
+"use client";
+
+// Инструменты PRO под услугой в «Мои услуги»: продвижение в ТОП и спецпредложение в ленте.
+import { useState } from "react";
+import { BadgePercent, Rocket } from "lucide-react";
+import { Button, inputCls } from "@/components/ui";
+import { useI18n } from "@/lib/i18n";
+import { useData } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
+import type { MyPro } from "@/lib/pro";
+import type { Service } from "@/data/mock";
+
+export function ProTools({ service, my, onChange }: { service: Service; my: MyPro; onChange: () => void }) {
+  const { t, lang } = useI18n();
+  const { reload } = useData();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [textKk, setTextKk] = useState("");
+  const [now] = useState(() => Date.now());
+  const plan = my.plan;
+  if (!my.pro || !plan) return null;
+
+  const promosLeft = Math.max(0, plan.promos_per_month - my.promos_used);
+  const offersLeft = Math.max(0, plan.offers_per_month - my.offers_used);
+  const boosted = service.boostedUntil && service.boostedUntil > now;
+  const date = (ms: number) => new Date(ms).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", { day: "numeric", month: "long" });
+
+  const promote = async () => {
+    if (!window.confirm(t("pro.promoConfirm").replace("{days}", String(my.promo_days)).replace("{left}", String(promosLeft - 1)))) return;
+    setBusy(true);
+    setMsg("");
+    const { error } = await supabase.rpc("promote_service", { p_id: service.id });
+    if (error) setMsg(error.message.includes("no_promos") ? t("pro.promoNone") : t("pro.promoErr"));
+    await reload();
+    onChange();
+    setBusy(false);
+  };
+
+  const sendOffer = async () => {
+    setBusy(true);
+    setMsg("");
+    const { error } = await supabase.rpc("create_special_offer", { p_service: service.id, p_text: text, p_text_kk: textKk });
+    setBusy(false);
+    if (error) return setMsg(error.message.includes("no_offers") ? t("offer.none") : t("offer.err"));
+    setOfferOpen(false);
+    setText("");
+    setTextKk("");
+    setMsg(t("offer.sent"));
+    onChange();
+  };
+
+  return (
+    <div className="mt-2 space-y-2 border-t border-line pt-2">
+      <div className={`grid gap-2 ${plan.offers_per_month > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
+        {boosted ? (
+          <span className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-50 text-sm font-semibold text-amber-800">
+            <Rocket size={16} /> {t("pro.promoted").replace("{date}", date(service.boostedUntil!))}
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={busy || promosLeft === 0}
+            onClick={promote}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-400 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+          >
+            <Rocket size={16} /> {t("pro.promote")} ({promosLeft})
+          </button>
+        )}
+        {plan.offers_per_month > 0 && (
+          <button
+            type="button"
+            disabled={busy || offersLeft === 0}
+            onClick={() => setOfferOpen((v) => !v)}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-50 text-sm font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+          >
+            <BadgePercent size={16} /> {t("offer.btn")} ({offersLeft})
+          </button>
+        )}
+      </div>
+      {offerOpen && (
+        <div className="space-y-2 rounded-2xl bg-amber-50 p-3">
+          <p className="text-xs text-amber-900">{t("offer.hint")}</p>
+          <input className={inputCls} maxLength={140} placeholder={t("offer.ph")} value={text} onChange={(e) => setText(e.target.value)} />
+          <input className={inputCls} maxLength={140} placeholder={t("offer.phKk")} value={textKk} onChange={(e) => setTextKk(e.target.value)} />
+          <Button className="w-full" disabled={busy || text.trim().length < 5} onClick={sendOffer}>
+            {t("offer.send")}
+          </Button>
+        </div>
+      )}
+      {msg && <p className="text-sm font-semibold text-amber-900">{msg}</p>}
+    </div>
+  );
+}

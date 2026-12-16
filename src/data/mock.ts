@@ -19,6 +19,7 @@ export interface Person {
   phone?: string;
   blocked?: boolean;
   avatarUrl?: string; // фото профиля из хранилища
+  pro?: boolean; // действует тариф PRO (значок PRO, приоритет в каталоге)
 }
 
 export interface Service {
@@ -37,6 +38,7 @@ export interface Service {
   photoUrls?: string[]; // настоящие фото из хранилища
   photoPaths?: string[]; // пути к файлам в хранилище (для редактирования)
   top?: boolean;
+  boostedUntil?: number; // продвижение PRO действует до
   status?: ListingStatus;
   rejectReason?: string;
   createdAt: number; // для сортировки «новые»

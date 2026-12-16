@@ -24,7 +24,10 @@ interface MyProfile {
 interface StoreCtx {
   role: Role;
   // смена тарифа: "user" — отключить, master/company — подключить в городе city
-  setRole: (r: Role, city?: string) => Promise<{ status: "active" | "payment_required" | "error"; until?: string; price?: number }>;
+  setRole: (
+    r: Role | "master_pro" | "company_pro",
+    city?: string,
+  ) => Promise<{ status: "active" | "payment_required" | "pro_payment_required" | "error"; until?: string; price?: number }>;
   profile: MyProfile;
   myId: string | null;
   setName: (name: string) => Promise<void>;
@@ -146,8 +149,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
       const { data, error } = await supabase.rpc("choose_plan", { p_plan: r, p_city: city || "uralsk" });
       if (error || !data) return { status: "error" as const };
-      if (data.status === "active") {
-        setMe({ ...me, type: r });
+      // pro_payment_required — базовый тариф включён, PRO ждёт оплаты
+      if (data.status === "active" || data.status === "pro_payment_required") {
+        setMe({ ...me, type: r.replace("_pro", "") as Role });
         reload();
       }
       return data;

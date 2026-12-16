@@ -11,6 +11,7 @@ import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { categories, findSub } from "@/data/catalog";
 import { suggestSub } from "@/lib/suggest";
+import { useMyPro } from "@/lib/pro";
 import { cities, cityDistricts, DEFAULT_CITY } from "@/data/cities";
 import { useCity } from "@/lib/city";
 import type { OrderWhen, ServiceFormat } from "@/data/mock";
@@ -82,6 +83,9 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
   });
 
   const category = categories.find((c) => c.id === form.categoryId);
+  // Лимит фото: в заказе 10, в услуге — по тарифу (PRO — расширенное портфолио)
+  const { my } = useMyPro(mode === "service");
+  const maxPhotos = mode === "service" ? (my?.plan?.max_photos ?? 10) : 10;
 
   // Подсказка категории по названию и описанию (сама ничего не выбирает)
   const [dismissed, setDismissed] = useState("");
@@ -94,7 +98,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
     const ok = list.filter((f) => f.size <= 20 * 1024 * 1024);
     if (ok.length < list.length) setError(t("create.photoTooBig"));
     const ready = await Promise.all(ok.map(toJpegIfHeic));
-    setFiles((prev) => [...prev, ...ready.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, 10 - kept.length));
+    setFiles((prev) => [...prev, ...ready.map((file) => ({ file, url: URL.createObjectURL(file) }))].slice(0, maxPhotos - kept.length));
   };
 
   const submit = async (e: FormEvent) => {
@@ -151,7 +155,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
       setSent(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err);
-      setError(msg.includes("services_one_per_sub") || msg.includes("duplicate key") ? t("create.dupSub") : msg.includes("subscription_inactive") ? t("create.errInactive") : msg.includes("limit_reached") ? t(mode === "order" ? "create.limitOrders" : "create.limitServices") : msg === "auth" ? t("create.needLogin") : t("create.errSave"));
+      setError(msg.includes("services_one_per_sub") || msg.includes("duplicate key") ? t("create.dupSub") : msg.includes("subscription_inactive") ? t("create.errInactive") : msg.includes("limit_reached") ? t(mode === "order" ? "create.limitOrders" : "create.limitServices") : msg.includes("too_many_photos") ? t("pro.tooManyPhotos").replace("{n}", String(maxPhotos)) : msg === "auth" ? t("create.needLogin") : t("create.errSave"));
     } finally {
       setBusy(false);
     }
@@ -381,7 +385,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
                   </div>
                 ))}
                 <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-                {kept.length + files.length < 10 && (
+                {kept.length + files.length < maxPhotos && (
                   <button
                     type="button"
                     onClick={() => fileInput.current?.click()}

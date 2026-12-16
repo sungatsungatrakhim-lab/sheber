@@ -6,7 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Briefcase, Calendar, LayoutGrid, MapPin, MessageCircle, Phone, Share2, Star, Tag, Truck } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, BackHeader, Card, FavButton, PhotoPlaceholder, Rating, TopBadge, Verified } from "@/components/ui";
+import { Avatar, BackHeader, Card, FavButton, PhotoPlaceholder, ProBadge, Rating, TopBadge, Verified } from "@/components/ui";
 import { usePriceText } from "@/components/Cards";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { placeLabel } from "@/data/cities";
@@ -131,7 +131,7 @@ export function ServiceView({ id }: { id: string }) {
               <Avatar name={owner.name} size={52} company={owner.type === "company"} personId={service.ownerId} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1 font-bold">
-                  {owner.name} {owner.verified && <Verified />}
+                  {owner.name} {owner.verified && <Verified />} {owner.pro && <ProBadge />}
                 </div>
                 <Rating rating={owner.rating} reviews={owner.reviews} />
                 <span className="text-sm font-semibold text-brand-dark">{t("pro.open")} ›</span>

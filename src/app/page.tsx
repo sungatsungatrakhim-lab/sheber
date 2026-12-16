@@ -15,12 +15,13 @@ import { categories } from "@/data/catalog";
 import { isPublic, useData } from "@/lib/data";
 import { useCity } from "@/lib/city";
 import { ScrollRow } from "@/components/ScrollRow";
+import { SpecialOffers } from "@/components/SpecialOffers";
 
 export default function HomePage() {
   const { t, tr } = useI18n();
   const { role, profile } = useStore();
   const isPro = role === "master" || role === "company";
-  const { services: allServices, orders: allOrders } = useData();
+  const { services: allServices, orders: allOrders, findPerson } = useData();
   const { cityMatch } = useCity();
   const services = allServices.filter((s) => isPublic(s) && cityMatch(s.city));
   const orders = allOrders.filter((o) => isPublic(o) && cityMatch(o.city));
@@ -32,7 +33,9 @@ export default function HomePage() {
     company: { title: `${t("home.company")} ${profile.name} 👋`, sub: t("home.companySub") },
   }[role];
 
-  const topServices = [...services].sort((a, b) => Number(!!b.top) - Number(!!a.top)).slice(0, 4);
+  // Сначала продвигаемые услуги, затем анкеты PRO
+  const rank = (s: (typeof services)[number]) => (s.top ? 2 : findPerson(s.ownerId)?.pro ? 1 : 0);
+  const topServices = [...services].sort((a, b) => rank(b) - rank(a)).slice(0, 4);
   const freshOrders = [...orders].sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
 
   return (
@@ -133,6 +136,8 @@ export default function HomePage() {
             {freshOrders.length === 0 && <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("city.emptyOrders")}</p>}
           </section>
         ) : (
+          <>
+          <SpecialOffers cityMatch={cityMatch} />
           <section>
             <SectionTitle icon={<Crown size={20} />} title={t("home.recServices")} sub={t("home.recServicesSub")} href="/catalog" />
             <div className="grid gap-3 md:grid-cols-2">
@@ -142,6 +147,7 @@ export default function HomePage() {
             </div>
             {topServices.length === 0 && <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("city.emptyServices")}</p>}
           </section>
+          </>
         )}
 
       </Page>

@@ -131,8 +131,11 @@ function Catalog() {
       case "priceDesc":
         return list.sort((a, b) => price(b) - price(a));
       default:
-        // По ТЗ: без фильтров — рейтинг с учётом количества заказов
+        // По ТЗ: без фильтров — рейтинг с учётом количества заказов.
+        // Тарифы PRO: сначала продвигаемые услуги, затем анкеты PRO, затем остальные.
         return list.sort((a, b) => {
+          const tier = (s: (typeof list)[number]) => (s.top ? 2 : owner(s.ownerId)?.pro ? 1 : 0);
+          if (tier(a) !== tier(b)) return tier(b) - tier(a);
           const sa = (owner(a.ownerId)?.rating ?? 0) * Math.log10(10 + (owner(a.ownerId)?.completed ?? 0));
           const sb = (owner(b.ownerId)?.rating ?? 0) * Math.log10(10 + (owner(b.ownerId)?.completed ?? 0));
           return sb - sa;

@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { Calendar, MapPin, MessageCircle, Wallet } from "lucide-react";
-import { Avatar, FavButton, NewBadge, PhotoPlaceholder, Rating, TopBadge, Verified } from "./ui";
+import { Avatar, FavButton, NewBadge, PhotoPlaceholder, ProBadge, Rating, TopBadge, Verified } from "./ui";
 import { useI18n } from "@/lib/i18n";
 import { placeLabel } from "@/data/cities";
 import { findSub } from "@/data/catalog";
@@ -54,6 +54,7 @@ export function ServiceCard({ service }: { service: Service }) {
               <div className="flex items-center gap-1 truncate text-sm font-semibold">
                 <span className="truncate">{owner.name}</span>
                 {owner.verified && <Verified />}
+                {owner.pro && <ProBadge />}
               </div>
               <Rating rating={owner.rating} reviews={owner.reviews} small />
             </div>

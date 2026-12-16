@@ -21,6 +21,7 @@ import { supabase, formatPhone } from "@/lib/supabase";
 import { findSub } from "@/data/catalog";
 import { LADDER, VIOLATION_KINDS, type ViolationKind } from "@/lib/violations";
 import { HelpAdmin } from "@/components/admin/HelpAdmin";
+import { PlansEditor, GrantPro, OffersModeration } from "@/components/admin/ProAdmin";
 
 type Tab = "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "settings" | "stats";
 
@@ -93,9 +94,10 @@ function Moderation() {
     ...orders.filter((o) => o.status === "pending").map((o) => ({ kind: "order" as const, item: o })),
   ].sort((a, b) => a.item.createdAt - b.item.createdAt); // сначала старые — по очереди
 
-  if (items.length === 0) return <Empty icon={<Check size={40} />} text={t("adm.noPending")} />;
   return (
     <div className="space-y-3">
+      <OffersModeration />
+      {items.length === 0 && <Empty icon={<Check size={40} />} text={t("adm.noPending")} />}
       {items.map(({ kind, item }) => (
         <ModerationCard key={item.id} kind={kind} item={item} />
       ))}
@@ -364,6 +366,7 @@ function UsersTab() {
             </div>
           )}
           {!u.is_admin && <SanctionForm userId={u.id} onDone={() => load(q)} />}
+          {(u.account_type === "master" || u.account_type === "company") && <GrantPro id={u.id} onDone={reload} />}
           {u.account_type === "company" && <UserDocs id={u.id} />}
         </Card>
       ))}
@@ -459,6 +462,8 @@ function SettingsTab() {
       p_free_start: s.free_start,
       p_free_end: s.free_end,
       p_paid_enabled: s.paid_enabled,
+      p_master_pro_price: s.master_pro_price,
+      p_company_pro_price: s.company_pro_price,
     });
     setBusy(false);
     if (error) return setMsg({ ok: false, text: t("deal.errGeneric") });
@@ -524,6 +529,17 @@ function SettingsTab() {
                 <input className={inputCls} inputMode="numeric" value={s.company_price} onChange={(e) => set({ company_price: price(e.target.value) })} />
               </label>
             </div>
+            <div className="font-bold">{t("adm.proPrices")}</div>
+            <div className="grid grid-cols-2 gap-3">
+              <label>
+                <span className="mb-1 block text-sm font-semibold">{t("pro.masterPro")}, ₸</span>
+                <input className={inputCls} inputMode="numeric" value={s.master_pro_price} onChange={(e) => set({ master_pro_price: price(e.target.value) })} />
+              </label>
+              <label>
+                <span className="mb-1 block text-sm font-semibold">{t("pro.companyPro")}, ₸</span>
+                <input className={inputCls} inputMode="numeric" value={s.company_pro_price} onChange={(e) => set({ company_pro_price: price(e.target.value) })} />
+              </label>
+            </div>
           </Card>
 
           <Card className="space-y-3 p-4">
@@ -580,6 +596,7 @@ function SettingsTab() {
       )}
 
       <Guarantees />
+      <PlansEditor />
     </div>
   );
 }

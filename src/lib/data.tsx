@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { supabase, photoUrl } from "./supabase";
 import type { ListingStatus, Order, OrderWhen, Person, Review, Service, ServiceFormat } from "@/data/mock";
 
-const PROFILE_COLS = "id,user_id,name,account_type,rating,reviews_count,years,completed,verified,online,blocked,avatar_url";
+const PROFILE_COLS = "id,user_id,name,account_type,rating,reviews_count,years,completed,verified,online,blocked,avatar_url,pro_until";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const txt = (ru: string | null, kk: string | null) => ({ ru: ru ?? "", kk: kk || ru || "" });
@@ -28,6 +28,7 @@ function mapPerson(r: any): Person & { userId?: string } {
     online: r.online,
     blocked: r.blocked,
     avatarUrl: r.avatar_url ? photoUrl(r.avatar_url) : undefined,
+    pro: !!r.pro_until && new Date(r.pro_until).getTime() > Date.now(),
   };
 }
 
@@ -48,7 +49,9 @@ function mapService(r: any): Service {
     photos: urls.length || r.photo_count,
     photoUrls: urls,
     photoPaths: r.photos ?? [],
-    top: r.top,
+    // «ТОП» — продвижение услуги (PRO) или отметка администратора
+    top: r.top || (!!r.boosted_until && new Date(r.boosted_until).getTime() > Date.now()),
+    boostedUntil: r.boosted_until ? new Date(r.boosted_until).getTime() : undefined,
     status: r.status as ListingStatus,
     rejectReason: r.reject_reason ?? undefined,
     createdAt: new Date(r.created_at).getTime(),

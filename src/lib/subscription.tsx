@@ -14,6 +14,8 @@ export interface CityConf {
   free_end: string;
   paid_enabled: boolean;
   own: boolean; // у города свои настройки (а не общие)
+  master_pro_price: number;
+  company_pro_price: number;
 }
 
 export interface GuaranteeLeft {
@@ -29,6 +31,8 @@ export interface MySubscription {
   source: "free_period" | "guarantee" | "free_city" | "payment" | "admin" | null;
   guarantee_until: string | null;
   active: boolean;
+  pro: boolean; // действует PRO
+  pro_until: string | null;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);

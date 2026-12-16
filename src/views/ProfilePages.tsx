@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bell,
-  Building2,
   ClipboardCheck,
   Calendar,
   Camera,
@@ -37,7 +36,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, BackHeader, Button, Card, FavButton, Field, ListRow, PasswordInput, PhotoPlaceholder, Rating, Segmented, Toggle, Verified, inputCls } from "@/components/ui";
+import { Avatar, BackHeader, Button, Card, FavButton, Field, ListRow, PasswordInput, PhotoPlaceholder, ProBadge, Rating, Segmented, Toggle, Verified, inputCls } from "@/components/ui";
 import { OrderCard, ServiceCard, usePriceText } from "@/components/Cards";
 import { LanguagePicker } from "@/components/LanguagePicker";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
@@ -57,6 +56,9 @@ import { fillTemplate, useNotifications } from "@/lib/notifications";
 import { formatChatTime } from "@/lib/chats";
 import { ConfirmDelete } from "@/components/ConfirmDialog";
 import { OrderTimer } from "@/components/OrderTimer";
+import { TariffCards } from "@/components/TariffCards";
+import { ProTools } from "@/components/ProTools";
+import { usePlans, useMyPro, type PlanId } from "@/lib/pro";
 
 export function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
   const { role, ready } = useStore();
@@ -288,7 +290,8 @@ export function MyServicesPage() {
   const mine = services.filter((s) => s.ownerId === myId);
   const active = mine.filter((s) => s.status === "approved");
   const moderation = mine.filter((s) => s.status !== "approved");
-  const limit = role === "company" ? 6 : 3;
+  const { my, reload: reloadPro } = useMyPro(canPostServices(role));
+  const limit = my?.plan?.max_services ?? (role === "company" ? 6 : 3);
   const list = tab === "active" ? active : tab === "moderation" ? moderation : [];
   const del = useDelete("services", reload);
 
@@ -351,6 +354,11 @@ export function MyServicesPage() {
           <Clock size={18} className="mt-0.5 shrink-0" /> {t("prof.onCheckSub")}
         </p>
       )}
+      {my && !my.pro && active.length > 0 && (
+        <Link href="/profile/subscription" className="flex items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+          <ProBadge /> <span className="flex-1">{t("pro.onlyPro")}</span> <ChevronRight size={18} />
+        </Link>
+      )}
       <Button href="/create/service" variant="outline" className="w-full" disabled={mine.length >= limit}>
         <Plus size={20} /> {t("prof.addService")} ({mine.length}/{limit})
       </Button>
@@ -368,6 +376,7 @@ export function MyServicesPage() {
                   {s.status === "rejected" && s.rejectReason && <div className="mt-1 text-xs text-danger">{s.rejectReason}</div>}
                 </div>
               </Link>
+              {tab === "active" && my && <ProTools service={s} my={my} onChange={reloadPro} />}
               <ItemActions editHref={`/services/${s.id}/edit`} onDelete={() => del.ask(s.id, s.photoPaths)} />
             </Card>
           );
@@ -569,57 +578,82 @@ export function SubscriptionManagePage() {
   const { role, setRole, ready } = useStore();
   const { sub, reload } = useMySubscription(ready && role !== "guest");
   const { conf, guarantee } = useCityConf(sub?.city ?? "uralsk");
+  const { plans } = usePlans();
+  const { my, reload: reloadPro } = useMyPro(ready && (role === "master" || role === "company"));
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const current = role === "company" ? "company" : "master";
+  const base = role === "company" ? "company" : "master";
+  const current = (sub?.pro ? `${base}_pro` : base) as PlanId;
+  const [kind, setKind] = useState<"master" | "company">(base);
+  const [picked, setPicked] = useState<PlanId | null>(null);
+  const chosen = picked ?? (kind === base ? current : kind);
+  const date = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU") : "");
 
-  const choose = async (plan: "master" | "company") => {
+  const choose = async (plan: PlanId) => {
     setBusy(true);
     setMsg("");
     const res = await setRole(plan, sub?.city);
     setBusy(false);
-    if (res.status === "payment_required") setMsg(t("plan.payRequired").replace("{price}", formatTenge(res.price ?? 0)));
+    if (res.status === "pro_payment_required") setMsg(t("pro.payRequired").replace("{price}", formatTenge(res.price ?? 0)));
+    else if (res.status === "payment_required") setMsg(t("plan.payRequired").replace("{price}", formatTenge(res.price ?? 0)));
     else if (res.status === "error") setMsg(t("plan.error"));
     reload();
+    reloadPro();
   };
+
+  const names: Record<PlanId, string> = { master: t("sub.masterTariff"), master_pro: t("pro.masterPro"), company: t("sub.companyTariff"), company_pro: t("pro.companyPro") };
+  const plan = my?.plan;
 
   return (
     <Shell title={t("prof.subscription")}>
       <p className="text-sm font-semibold text-muted">{t("prof.selectedTariff")}</p>
-      <Card className="flex items-center gap-3 p-4">
-        <Crown size={30} className="text-amber-500" />
-        <div className="flex-1">
-          <div className="font-bold">{current === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
-          <div className="text-sm text-muted">{findCity(sub?.city)?.[lang]}</div>
+      <Card className="space-y-2 p-4">
+        <div className="flex items-center gap-3">
+          <Crown size={30} className={sub?.pro ? "text-amber-500" : "text-brand"} />
+          <div className="flex-1">
+            <div className="flex items-center gap-2 font-bold">
+              {names[current]} {sub?.pro && <ProBadge />}
+            </div>
+            <div className="text-sm text-muted">{findCity(sub?.city)?.[lang]}</div>
+          </div>
+          {sub?.active && <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>}
         </div>
-        {sub?.active && <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-dark">{t("sub.activeBadge")}</span>}
+        {sub?.pro && <p className="text-sm font-semibold text-amber-800">{t("pro.until").replace("{date}", date(sub.pro_until))}</p>}
+        {sub?.pro && plan && plan.promos_per_month > 0 && (
+          <p className="text-sm text-muted">
+            {t("pro.promosLeft").replace("{left}", String(Math.max(0, plan.promos_per_month - (my?.promos_used ?? 0)))).replace("{total}", String(plan.promos_per_month))}
+          </p>
+        )}
+        {sub?.pro && plan && plan.offers_per_month > 0 && (
+          <p className="text-sm text-muted">
+            {t("pro.offersLeft").replace("{left}", String(Math.max(0, plan.offers_per_month - (my?.offers_used ?? 0)))).replace("{total}", String(plan.offers_per_month))}
+          </p>
+        )}
       </Card>
       <MyPlanStatus sub={sub} />
       {sub && !sub.active && (
-        <Button className="w-full" disabled={busy} onClick={() => choose(current)}>
+        <Button className="w-full" disabled={busy} onClick={() => choose(base)}>
           {t("plan.renew")}
         </Button>
       )}
       <p className="text-sm font-semibold text-muted">{t("prof.availableTariffs")}</p>
-      {(
-        [
-          ["master", t("sub.master"), formatTenge(conf?.master_price ?? 2000), t("sub.m1")],
-          ["company", t("sub.company"), formatTenge(conf?.company_price ?? 4000), t("sub.c1")],
-        ] as const
-      ).map(([id, name, price, subText]) => (
-        <button type="button" key={id} disabled={busy} onClick={() => id !== current && choose(id)} className={`flex w-full items-center gap-3 rounded-3xl border-2 bg-white p-4 text-left ${current === id ? "border-brand" : "border-line"}`}>
-          {id === "master" ? <User size={24} className="text-brand" /> : <Building2 size={24} className="text-brand" />}
-          <div className="flex-1">
-            <div className="font-bold">
-              {name} · {price} {t("sub.perMonth")}
-            </div>
-            <div className="text-sm text-muted">{subText}</div>
-          </div>
-          <span className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${current === id ? "border-brand" : "border-gray-300"}`}>
-            {current === id && <span className="h-3 w-3 rounded-full bg-brand" />}
-          </span>
-        </button>
-      ))}
+      <Segmented
+        value={kind}
+        onChange={(k) => {
+          setKind(k);
+          setPicked(null);
+        }}
+        options={[
+          { value: "master", label: t("sub.master") },
+          { value: "company", label: t("sub.company") },
+        ]}
+      />
+      <TariffCards kind={kind} plans={plans} conf={conf} value={chosen} onChange={setPicked} current={current} />
+      {chosen !== current && (
+        <Button className="w-full" disabled={busy} onClick={() => choose(chosen)}>
+          {chosen.endsWith("_pro") ? t("pro.get") : t("sub.choose")}
+        </Button>
+      )}
       {msg && <p className="rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">{msg}</p>}
       <CityOffer conf={conf} guarantee={guarantee} />
     </Shell>
@@ -639,6 +673,8 @@ export function StatsPage() {
   const { t, lang } = useI18n();
   const { ready, role } = useStore();
   const [stats, setStats] = useState<MyStats | null>(null);
+  const { my } = useMyPro(ready && canPostServices(role));
+  const full = !!my?.plan?.ext_stats; // график и подробности — в тарифе PRO
   useEffect(() => {
     if (!ready || role === "guest") return;
     supabase.rpc("my_stats").then(({ data }) => setStats((data as MyStats) ?? null));
@@ -673,6 +709,12 @@ export function StatsPage() {
               </Card>
             ))}
           </div>
+          {!full && (
+            <Link href="/profile/subscription" className="flex items-center gap-2 rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+              <ProBadge /> <span className="flex-1">{t("pro.statsLocked")}</span> <ChevronRight size={18} />
+            </Link>
+          )}
+          {full && (
           <Card className="p-4">
             <div className="font-bold">{t("prof.viewsChart")}</div>
             <div className="mb-3 text-xs text-muted">{t("st.chartSub")}</div>
@@ -692,6 +734,7 @@ export function StatsPage() {
               ))}
             </div>
           </Card>
+          )}
           {stats.views === 0 && <p className="rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">{t("st.empty")}</p>}
         </>
       )}

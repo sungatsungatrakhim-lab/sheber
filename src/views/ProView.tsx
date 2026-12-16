@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
 import { Briefcase, Calendar, Info, Star, Tag } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, BackHeader, Card, FavButton, Rating, Verified } from "@/components/ui";
+import { Avatar, BackHeader, Card, FavButton, ProBadge, Rating, Verified } from "@/components/ui";
 import { ServiceCard, usePriceText } from "@/components/Cards";
 import { ReportButton } from "@/components/ReportButton";
 import { LoadingPage } from "@/components/Loading";
@@ -49,7 +49,7 @@ export function ProView({ id }: { id: string }) {
             <Avatar name={pro.name} size={64} company={pro.type === "company"} personId={id} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1 text-xl font-bold">
-                {pro.name} {pro.verified && <Verified />}
+                {pro.name} {pro.verified && <Verified />} {pro.pro && <ProBadge />}
               </div>
               <Rating rating={pro.rating} reviews={pro.reviews} />
             </div>

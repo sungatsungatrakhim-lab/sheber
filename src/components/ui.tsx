@@ -123,6 +123,15 @@ export function Verified() {
   return <BadgeCheck size={15} className="shrink-0 fill-brand text-white" aria-label="✓" />;
 }
 
+// Значок тарифа PRO рядом с именем мастера/компании
+export function ProBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-md bg-gradient-to-r from-amber-400 to-amber-500 px-1.5 py-px text-[10px] font-extrabold tracking-wide text-white" title="PRO">
+      PRO
+    </span>
+  );
+}
+
 export function TopBadge() {
   const { t } = useI18n();
   return (
