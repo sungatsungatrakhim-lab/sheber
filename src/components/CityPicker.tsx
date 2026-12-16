@@ -19,7 +19,7 @@ export function CityButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="ml-1 inline-flex min-w-0 max-w-[34vw] items-center gap-1 rounded-full px-2 py-1 text-sm text-muted hover:bg-brand-50 sm:max-w-none"
+        className="ml-1 inline-flex min-w-0 max-w-[40vw] items-center gap-1 rounded-full px-1.5 py-1 text-sm text-muted sm:px-2 hover:bg-brand-50 sm:max-w-none"
         aria-label={t("city.choose")}
       >
         <MapPin size={15} className="shrink-0 text-brand" aria-hidden="true" />

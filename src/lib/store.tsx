@@ -37,8 +37,8 @@ interface StoreCtx {
   isFavorite: (id: string) => boolean;
   responded: string[];
   respond: (orderId: string) => Promise<string | null>;
-  signUp: (p: { name: string; phone: string; password: string; birth: string }) => Promise<string | null>;
-  signIn: (phone: string, password: string) => Promise<string | null>;
+  signUp: (p: { name: string; phone: string; password: string; birth: string; captcha?: string }) => Promise<string | null>;
+  signIn: (phone: string, password: string, captcha?: string) => Promise<string | null>;
   signOut: () => Promise<void>;
   ready: boolean;
   isBlocked: boolean; // аккаунт заблокирован администратором
@@ -55,8 +55,13 @@ function authError(message: string) {
   if (m.includes("invalid login") || m.includes("invalid credentials")) return "wrong";
   if (m.includes("email not confirmed")) return "confirm";
   if (m.includes("password")) return "weak";
+  if (m.includes("captcha")) return "captcha";
+  if (m.includes("rate limit") || m.includes("too many")) return "busy";
   // Номер не прошёл проверку в базе (не казахстанский мобильный)
-  if (m.includes("bad_phone") || m.includes("database error saving new user")) return "bad_phone";
+  if (m.includes("bad_phone")) return "bad_phone";
+  // Ошибка из базы при регистрации: номер и возраст сайт уже проверил,
+  // значит сработала защита от массовой регистрации
+  if (m.includes("database error saving new user")) return "busy";
   return "network";
 }
 
@@ -188,12 +193,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
 
 
-    signUp: async ({ name, phone, password, birth }) => {
+    signUp: async ({ name, phone, password, birth, captcha }) => {
       const digits = phoneToEmail(phone).split("@")[0];
       const { data, error } = await supabase.auth.signUp({
         email: phoneToEmail(phone),
         password,
-        options: { data: { name, phone: digits, birth_date: birth } },
+        options: { data: { name, phone: digits, birth_date: birth }, ...(captcha ? { captchaToken: captcha } : {}) },
       });
       if (error) return authError(error.message);
       // Если в Supabase включено подтверждение email, сессии не будет
@@ -201,8 +206,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null;
     },
 
-    signIn: async (phoneNum, password) => {
-      const { error } = await supabase.auth.signInWithPassword({ email: phoneToEmail(phoneNum), password });
+    signIn: async (phoneNum, password, captcha) => {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: phoneToEmail(phoneNum),
+        password,
+        ...(captcha ? { options: { captchaToken: captcha } } : {}),
+      });
       return error ? authError(error.message) : null;
     },
 

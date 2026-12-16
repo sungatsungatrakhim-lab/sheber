@@ -69,7 +69,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
                     key={l}
                     onClick={() => setLang(l)}
                     aria-pressed={lang === l}
-                    className={`h-8 rounded-full px-2.5 text-xs font-bold transition ${lang === l ? "bg-brand text-white shadow-sm" : "text-brand-dark"}`}
+                    className={`h-8 rounded-full px-2 text-xs font-bold sm:px-2.5 transition ${lang === l ? "bg-brand text-white shadow-sm" : "text-brand-dark"}`}
                   >
                     {l === "ru" ? "РУС" : "ҚАЗ"}
                   </button>
@@ -78,7 +78,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
               <Link
                 href="/notifications"
                 aria-label={t("n.title")}
-                className="relative flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50"
+                className="relative flex h-10 w-9 items-center justify-center rounded-full hover:bg-brand-50 sm:w-10"
               >
                 <Bell size={22} />
                 {role !== "guest" && unreadNtf > 0 && (
@@ -90,9 +90,11 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
               {role === "guest" ? (
                 <Link
                   href="/login"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border-2 border-brand px-3 text-sm font-semibold text-brand hover:bg-brand-50"
+                  aria-label={t("common.login")}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border-2 border-brand px-2.5 text-sm font-semibold text-brand hover:bg-brand-50 min-[400px]:px-3"
                 >
-                  <User size={16} aria-hidden="true" /> {t("common.login")}
+                  {/* на узком телефоне только значок — чтобы в шапке хватило места для названия города */}
+                  <User size={16} aria-hidden="true" /> <span className="hidden min-[400px]:inline">{t("common.login")}</span>
                 </Link>
               ) : (
                 <Link href="/profile" aria-label={t("nav.profile")}>

@@ -2,6 +2,8 @@
 
 // Внутренние экраны профиля
 
+import { PinSettings } from "@/components/PinSettings";
+import { Captcha, TURNSTILE_KEY } from "@/lib/antibot";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -964,8 +966,10 @@ export function SettingsPage() {
 
 // ——— Безопасность ———
 export function SecurityPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { profile } = useStore();
+  const [captcha, setCaptcha] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
   const [form, setForm] = useState({ current: "", next: "", repeat: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -978,7 +982,9 @@ export function SecurityPage() {
     if (form.next !== form.repeat) return setMsg({ ok: false, text: t("sec.errRepeat") });
     setBusy(true);
     const email = phoneToEmail(profile.phone);
-    const check = await supabase.auth.signInWithPassword({ email, password: form.current });
+    const check = await supabase.auth.signInWithPassword({ email, password: form.current, ...(captcha ? { options: { captchaToken: captcha } } : {}) });
+    setCaptcha("");
+    setCaptchaKey((k) => k + 1);
     if (check.error) {
       setBusy(false);
       return setMsg({ ok: false, text: t("sec.errCurrent") });
@@ -1010,14 +1016,12 @@ export function SecurityPage() {
             {msg.text}
           </p>
         )}
-        <Button className="w-full" disabled={busy || !form.current || !form.next || !form.repeat} onClick={change}>
+        <Captcha key={captchaKey} onToken={setCaptcha} lang={lang} />
+        <Button className="w-full" disabled={busy || !form.current || !form.next || !form.repeat || (!!TURNSTILE_KEY && !captcha)} onClick={change}>
           {busy ? t("auth.loading") : t("sec.save")}
         </Button>
       </Card>
-      <Card className="divide-y divide-line overflow-hidden opacity-60">
-        <ListRow icon={<Lock size={20} />} title={t("prof.pin")} sub={t("common.soon")} />
-        <ListRow icon={<Fingerprint size={20} />} title={t("prof.biometry")} sub={t("common.soon")} />
-      </Card>
+      <PinSettings />
     </Shell>
   );
 }

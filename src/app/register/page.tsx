@@ -12,11 +12,12 @@ import { OnbLayout } from "@/components/Onboarding";
 import { Button, Field, PasswordInput, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { Captcha, HoneyPot, TURNSTILE_KEY, useHumanCheck } from "@/lib/antibot";
 import { passwordChecks, passwordProblem } from "@/lib/password";
 import { isKzMobile, supabase } from "@/lib/supabase";
 import { useSiteConfig } from "@/lib/siteConfig";
 
-const errKey = { bad_phone: "auth.errPhoneKz", exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
+const errKey = { bad_phone: "auth.errPhoneKz", exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork", captcha: "auth.errCaptcha", busy: "auth.errBusy" } as const;
 
 function ageFrom(dateStr: string) {
   const d = new Date(dateStr);
@@ -29,8 +30,11 @@ function ageFrom(dateStr: string) {
 }
 
 export default function RegisterPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { signUp } = useStore();
+  const { looksLikeBot, trap } = useHumanCheck();
+  const [captcha, setCaptcha] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
   const { feature } = useSiteConfig();
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -67,11 +71,21 @@ export default function RegisterPage() {
       setError(t("auth.errAge"));
       return;
     }
+    if (looksLikeBot()) {
+      setError(t("auth.errBot"));
+      return;
+    }
+    if (TURNSTILE_KEY && !captcha) {
+      setError(t("auth.errCaptcha"));
+      return;
+    }
     setBusy(true);
     setError("");
-    const err = await signUp({ name: form.name.trim(), phone: form.phone, password: form.password, birth: form.birth });
+    const err = await signUp({ name: form.name.trim(), phone: form.phone, password: form.password, birth: form.birth, captcha });
     setBusy(false);
     if (err) {
+      setCaptcha("");
+      setCaptchaKey((k) => k + 1);
       setError(t(errKey[err as keyof typeof errKey] ?? "auth.errNetwork"));
       return;
     }
@@ -91,7 +105,8 @@ export default function RegisterPage() {
         <p className="mx-auto mt-2 max-w-xs text-muted">{t("auth.registerSub")}</p>
       </div>
 
-      <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+      <form onSubmit={submit} className="relative mt-6 space-y-4" noValidate>
+        <HoneyPot inputRef={trap} />
         <Field label={t("auth.name")}>
           <input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t("auth.namePh")} autoComplete="given-name" />
         </Field>
@@ -139,6 +154,7 @@ export default function RegisterPage() {
           </span>
         </label>
 
+        <Captcha key={captchaKey} onToken={setCaptcha} lang={lang} />
         {error && <p className="rounded-2xl bg-red-50 p-3 text-sm font-semibold text-danger" role="alert">{error}</p>}
 
         <Button type="submit" className="w-full" disabled={busy}>

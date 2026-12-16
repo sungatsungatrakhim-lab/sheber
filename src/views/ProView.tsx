@@ -56,13 +56,15 @@ export function ProView({ id }: { id: string }) {
               <Rating rating={pro.rating} reviews={pro.reviews} />
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-brand-50 p-3">
+          <div className={`mt-4 grid gap-3 ${(pro.years ?? 0) > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {(pro.years ?? 0) > 0 && (
+<div className="rounded-2xl bg-brand-50 p-3">
               <div className="flex items-center gap-1.5 text-xl font-extrabold text-brand-dark">
-                <Briefcase size={18} /> {pro.years ?? 0}+
+                <Briefcase size={18} /> {pro.years}+
               </div>
               <div className="text-xs text-muted">{t("card.experience")}</div>
             </div>
+            )}
             <div className="rounded-2xl bg-brand-50 p-3">
               <div className="flex items-center gap-1.5 text-xl font-extrabold text-brand-dark">
                 <Calendar size={18} /> {pro.completed ?? 0}

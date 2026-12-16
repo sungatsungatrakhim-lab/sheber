@@ -151,8 +151,9 @@ export function OrderView({ id }: { id: string }) {
                     disabled={busy}
                     onClick={async () => {
                       setBusy(true);
-                      await respond(order.id);
+                      const err = await respond(order.id);
                       setBusy(false);
+                      if (err?.includes("too_fast")) window.alert(t("resp.tooFast"));
                     }}
                     className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark"
                   >

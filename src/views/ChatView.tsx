@@ -132,7 +132,7 @@ export function ChatView({ id }: { id: string }) {
       .single();
     setSending(false);
     if (err || !data) {
-      setError(isBlocked ? t("deal.errBlocked") : t("chat.sendError"));
+      setError(isBlocked ? t("deal.errBlocked") : err?.message.includes("too_fast") ? t("chat.tooFast") : t("chat.sendError"));
       return;
     }
     setText("");

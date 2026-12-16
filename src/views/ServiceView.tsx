@@ -137,13 +137,15 @@ export function ServiceView({ id }: { id: string }) {
                 <span className="text-sm font-semibold text-brand-dark">{t("pro.open")} ›</span>
               </div>
             </Link>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-brand-50 p-3">
+            <div className={`mt-4 grid gap-3 ${(owner.years ?? 0) > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
+              {(owner.years ?? 0) > 0 && (
+<div className="rounded-2xl bg-brand-50 p-3">
                 <div className="flex items-center gap-1.5 text-xl font-extrabold text-brand-dark">
                   <Briefcase size={18} /> {owner.years}+
                 </div>
                 <div className="text-xs text-muted">{t("card.experience")}</div>
               </div>
+            )}
               <div className="rounded-2xl bg-brand-50 p-3">
                 <div className="flex items-center gap-1.5 text-xl font-extrabold text-brand-dark">
                   <Calendar size={18} /> {owner.completed}

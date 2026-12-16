@@ -1,0 +1,141 @@
+"use client";
+
+// Замок на профиль: если человек включил PIN, разделы профиля и админки
+// открываются только после PIN или Face ID / Touch ID. Остальной сайт — без PIN (ТЗ v3, раздел 12).
+
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Lock, ScanFace } from "lucide-react";
+import { LogoMark } from "./Logo";
+import { PinPad } from "./PinPad";
+import { useI18n } from "@/lib/i18n";
+import { useStore } from "@/lib/store";
+import { bioEnabled, bioUnlock, isUnlocked, markUnlocked, pinStatus, verifyPin, watchVisibility } from "@/lib/pin";
+
+type State = "checking" | "open" | "locked";
+
+export function PinGate({ children }: { children: ReactNode }) {
+  const { t, lang } = useI18n();
+  const { role, profile, ready, signOut } = useStore();
+  const router = useRouter();
+  const uid = profile.id;
+  const [state, setState] = useState<State>("checking");
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [lockedUntil, setLockedUntil] = useState<string | null>(null);
+  const [bio, setBio] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  // часы для снятия паузы после неудачных попыток
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 10000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => watchVisibility(), []);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (role === "guest" || !uid) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setState("open");
+      return;
+    }
+    if (isUnlocked(uid)) {
+      setState("open");
+      return;
+    }
+    let alive = true;
+    pinStatus().then((s) => {
+      if (!alive) return;
+      // нет ответа от сервера — не запираем человека в его же профиле
+      if (!s || !s.enabled || s.fresh_login) {
+        if (s?.enabled) markUnlocked(uid);
+        setState("open");
+        return;
+      }
+      setLockedUntil(s.locked_until);
+      setBio(bioEnabled(uid));
+      setState("locked");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ready, role, uid]);
+
+  const timeText = (iso: string) =>
+    new Date(iso).toLocaleTimeString(lang === "kk" ? "kk-KZ" : "ru-RU", { hour: "2-digit", minute: "2-digit" });
+
+  const check = useCallback(
+    async (value: string) => {
+      setBusy(true);
+      setMsg("");
+      const r = await verifyPin(value);
+      setBusy(false);
+      setPin("");
+      if (r.ok) {
+        markUnlocked(uid);
+        setState("open");
+        return;
+      }
+      if (r.locked_until) {
+        setNow(Date.now());
+        setLockedUntil(r.locked_until);
+        return;
+      }
+      setMsg(r.error === "network" ? t("auth.errNetwork") : t("pin.wrong").replace("{n}", String(r.left ?? 0)));
+    },
+    [uid, t],
+  );
+
+  const unlockBio = async () => {
+    setMsg("");
+    if (await bioUnlock(uid)) {
+      markUnlocked(uid);
+      setState("open");
+    } else setMsg(t("pin.bioFail"));
+  };
+
+  const forgot = async () => {
+    await signOut();
+    router.push("/login?next=/profile/security");
+  };
+
+  if (state === "open") return <>{children}</>;
+  if (state === "checking")
+    return <div className="flex min-h-[60vh] items-center justify-center text-muted">{t("common.loading")}</div>;
+
+  const locked = !!lockedUntil && new Date(lockedUntil).getTime() > now;
+  return (
+    <div className="mx-auto flex min-h-[80vh] max-w-sm flex-col items-center px-6 pb-10 pt-10 text-center">
+      <LogoMark size={56} className="text-brand" />
+      <h1 className="mt-4 flex items-center gap-2 text-2xl font-extrabold">
+        <Lock size={22} className="text-brand" /> {t("pin.enterTitle")}
+      </h1>
+      <p className="mt-1 text-sm text-muted">{t("pin.enterSub")}</p>
+      {bio && !locked && (
+        <button
+          type="button"
+          onClick={unlockBio}
+          className="mt-5 inline-flex h-12 items-center gap-2 rounded-2xl border-2 border-brand px-5 font-bold text-brand hover:bg-brand-50"
+        >
+          <ScanFace size={22} /> {t("pin.bioBtn")}
+        </button>
+      )}
+      <div className="mt-8 w-full">
+        <PinPad value={pin} onChange={setPin} onDone={check} disabled={busy || !!locked} onBio={bio && !locked ? unlockBio : undefined} bioLabel={t("pin.bioBtn")} />
+      </div>
+      <p role="alert" className="mt-5 min-h-6 text-sm font-semibold text-danger">
+        {locked ? t("pin.locked").replace("{time}", timeText(lockedUntil!)) : msg}
+      </p>
+      <button type="button" onClick={forgot} className="mt-3 text-sm font-semibold text-brand">
+        {t("pin.forgot")}
+      </button>
+      <Link href="/" className="mt-3 text-sm text-muted">
+        {t("pin.toHome")}
+      </Link>
+    </div>
+  );
+}
