@@ -16,6 +16,7 @@ import { CityOffer } from "@/components/PlanStatus";
 import { cities, DEFAULT_CITY } from "@/data/cities";
 import { inputCls } from "@/components/ui";
 import { TariffCards } from "@/components/TariffCards";
+import { PromoInput } from "@/components/PromoInput";
 import { usePlans, type PlanId } from "@/lib/pro";
 
 export default function SubscriptionPage() {
@@ -55,6 +56,11 @@ export default function SubscriptionPage() {
       <div className="mt-5">
         <TariffCards kind={kind} plans={plans} conf={conf} value={plan} onChange={setPlan} />
       </div>
+      {ready && role !== "guest" && (
+        <div className="mt-4">
+          <PromoInput plan={plan} city={city} />
+        </div>
+      )}
 
       <label className="mt-4 block">
         <span className="mb-1.5 block text-sm font-semibold">{t("plan.city")}</span>

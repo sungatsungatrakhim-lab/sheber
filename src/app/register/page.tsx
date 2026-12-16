@@ -4,7 +4,7 @@
 // Вход по коду из WhatsApp подключим, когда будет WhatsApp Business.
 // Аккаунт создаётся в Supabase Auth, профиль — автоматически в таблице profiles.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Calendar, ChevronRight, Info, User } from "lucide-react";
@@ -13,7 +13,7 @@ import { Button, Field, PasswordInput, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { passwordChecks, passwordProblem } from "@/lib/password";
-import { isKzMobile } from "@/lib/supabase";
+import { isKzMobile, supabase } from "@/lib/supabase";
 
 const errKey = { bad_phone: "auth.errPhoneKz", exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
 
@@ -34,6 +34,17 @@ export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", phone: "", password: "", birth: "", agree: false });
   const [error, setError] = useState("");
+  // Промокод из ссылки блогера (/register?promo=КОД) — запоминаем, чтобы учесть регистрацию
+  const [promo, setPromo] = useState("");
+  useEffect(() => {
+    let p = new URLSearchParams(window.location.search).get("promo") ?? "";
+    try {
+      if (p) localStorage.setItem("sheber.promo", p);
+      else p = localStorage.getItem("sheber.promo") ?? "";
+    } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPromo(p.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30));
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -61,6 +72,12 @@ export default function RegisterPage() {
     if (err) {
       setError(t(errKey[err as keyof typeof errKey] ?? "auth.errNetwork"));
       return;
+    }
+    if (promo) {
+      await supabase.rpc("attach_promo", { p_code: promo });
+      try {
+        localStorage.removeItem("sheber.promo");
+      } catch {}
     }
     router.push("/register/role");
   };
@@ -97,6 +114,10 @@ export default function RegisterPage() {
             <Calendar size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand" />
             <input type="date" className={`${inputCls} pl-11`} value={form.birth} onChange={(e) => setForm({ ...form, birth: e.target.value })} max="2026-12-31" />
           </div>
+        </Field>
+
+        <Field label={t("promo.regLabel")}>
+          <input className={`${inputCls} uppercase`} maxLength={30} value={promo} placeholder="AIDA30" onChange={(e) => setPromo(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))} />
         </Field>
 
         <label className="flex items-start gap-3 text-sm">

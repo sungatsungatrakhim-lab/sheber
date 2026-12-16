@@ -58,6 +58,7 @@ import { ConfirmDelete } from "@/components/ConfirmDialog";
 import { OrderTimer } from "@/components/OrderTimer";
 import { TariffCards } from "@/components/TariffCards";
 import { ProTools } from "@/components/ProTools";
+import { PromoInput } from "@/components/PromoInput";
 import { usePlans, useMyPro, type PlanId } from "@/lib/pro";
 
 export function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
@@ -649,6 +650,14 @@ export function SubscriptionManagePage() {
         ]}
       />
       <TariffCards kind={kind} plans={plans} conf={conf} value={chosen} onChange={setPicked} current={current} />
+      <PromoInput
+        plan={chosen}
+        city={sub?.city ?? "uralsk"}
+        onApplied={() => {
+          reload();
+          reloadPro();
+        }}
+      />
       {chosen !== current && (
         <Button className="w-full" disabled={busy} onClick={() => choose(chosen)}>
           {chosen.endsWith("_pro") ? t("pro.get") : t("sub.choose")}

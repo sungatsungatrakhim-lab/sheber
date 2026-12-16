@@ -21,9 +21,10 @@ import { supabase, formatPhone } from "@/lib/supabase";
 import { findSub } from "@/data/catalog";
 import { LADDER, VIOLATION_KINDS, type ViolationKind } from "@/lib/violations";
 import { HelpAdmin } from "@/components/admin/HelpAdmin";
+import { PromoAdmin } from "@/components/admin/PromoAdmin";
 import { PlansEditor, GrantPro, OffersModeration } from "@/components/admin/ProAdmin";
 
-type Tab = "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "settings" | "stats";
+type Tab = "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "promo" | "settings" | "stats";
 
 export default function AdminPage() {
   const { t } = useI18n();
@@ -33,7 +34,7 @@ export default function AdminPage() {
     // открыть нужную вкладку по ссылке из уведомления (/admin?tab=passwords)
     const q = new URLSearchParams(window.location.search).get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q === "passwords" || q === "help" || q === "reports" || q === "users" || q === "violations" || q === "settings" || q === "stats") setTab(q);
+    if (q === "passwords" || q === "help" || q === "promo" || q === "reports" || q === "users" || q === "violations" || q === "settings" || q === "stats") setTab(q);
   }, []);
   const { services, orders } = useData();
   const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
@@ -67,6 +68,7 @@ export default function AdminPage() {
             { value: "violations", label: t("adm.tabViolations") },
             { value: "passwords", label: t("adm.tabPasswords") },
             { value: "help", label: t("adm.tabHelp") },
+            { value: "promo", label: t("adm.tabPromo") },
             { value: "settings", label: t("adm.tabSettings") },
             { value: "stats", label: t("adm.tabStats") },
           ]}
@@ -77,6 +79,7 @@ export default function AdminPage() {
         {tab === "violations" && <ViolationsTab />}
         {tab === "passwords" && <Passwords />}
         {tab === "help" && <HelpAdmin />}
+        {tab === "promo" && <PromoAdmin />}
         {tab === "settings" && <SettingsTab />}
         {tab === "stats" && <Stats />}
       </Page>
