@@ -6,7 +6,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Camera, CircleCheck, Info, Sparkles, X } from "lucide-react";
 import { AppShell, Page } from "./AppShell";
-import { BackHeader, Button, Field, Segmented, Toggle, inputCls } from "./ui";
+import { BackHeader, Button, Field, ProBadge, Segmented, Toggle, inputCls } from "./ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { canPostServices, useStore } from "@/lib/store";
 import { categories, findSub } from "@/data/catalog";
@@ -356,7 +356,7 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
             )}
 
             <div>
-              <span className="mb-1.5 block text-sm font-semibold">{t("create.photos")}</span>
+              <span className="mb-1.5 block text-sm font-semibold">{t("create.photos").replace("{n}", String(maxPhotos))} {maxPhotos > 10 && <ProBadge />}</span>
               <div className="flex flex-wrap gap-2">
                 {kept.map((k) => (
                   <div key={k.path} className="relative h-20 w-20 rounded-2xl bg-brand-100">

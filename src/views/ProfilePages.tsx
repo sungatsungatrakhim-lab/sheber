@@ -380,6 +380,11 @@ export function MyServicesPage() {
                 </div>
               </Link>
               {tab === "active" && my && <ProTools service={s} my={my} onChange={reloadPro} />}
+              {tab === "moderation" && my?.pro && s.status === "pending" && (
+                <p className="mt-2 flex items-center gap-1.5 border-t border-line pt-2 text-xs font-semibold text-amber-800">
+                  <ProBadge /> {t("pro.afterApprove")}
+                </p>
+              )}
               <ItemActions editHref={`/services/${s.id}/edit`} onDelete={() => del.ask(s.id, s.photoPaths)} />
             </Card>
           );
