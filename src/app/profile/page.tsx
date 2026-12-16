@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { AppShell, Page } from "@/components/AppShell";
-import { Avatar, Button, Card, ListRow, Rating, Verified } from "@/components/ui";
+import { Avatar, Button, Card, ListRow, ProBadge, Rating, Verified } from "@/components/ui";
 import { useData } from "@/lib/data";
 import { useDeals } from "@/lib/deals";
 import { SupportButton } from "@/components/SupportButton";
@@ -118,6 +118,7 @@ export default function ProfilePage() {
               <div className="flex items-center gap-1 text-lg font-bold">
                 <span className="truncate">{profile.name}</span>
                 {isPro && me?.verified && <Verified />}
+                {isPro && sub?.pro && <ProBadge />}
               </div>
               <div className="text-sm text-muted">{roleLabel}</div>
               {isPro && me?.rating !== undefined && <Rating rating={me.rating} reviews={me.reviews} small />}
@@ -139,10 +140,24 @@ export default function ProfilePage() {
         ) : (
           <>
             <Link href="/profile/subscription" className="block">
-              <Card className="flex items-center gap-3 p-4 hover:border-brand-200">
+              <Card className={`flex items-center gap-3 p-4 ${sub?.pro ? "border-amber-300 bg-amber-50/60 hover:border-amber-400" : "hover:border-brand-200"}`}>
                 <Crown size={28} className="text-amber-500" />
                 <div className="flex-1">
-                  <div className="font-bold">{role === "master" ? t("sub.masterTariff") : t("sub.companyTariff")}</div>
+                  <div className="flex items-center gap-2 font-bold">
+                    {sub?.pro
+                      ? role === "master"
+                        ? t("pro.masterPro")
+                        : t("pro.companyPro")
+                      : role === "master"
+                        ? t("sub.masterTariff")
+                        : t("sub.companyTariff")}
+                    {sub?.pro && <ProBadge />}
+                  </div>
+                  {sub?.pro && sub.pro_until && (
+                    <div className="text-sm font-semibold text-amber-800">
+                      {t("pro.until").replace("{date}", new Date(sub.pro_until).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU"))}
+                    </div>
+                  )}
                   <div className="text-sm text-muted">
                     {!sub
                       ? "…"
