@@ -9,6 +9,7 @@ import { useI18n, type DictKey } from "@/lib/i18n";
 import { formatTenge } from "@/lib/settings";
 import { supabase } from "@/lib/supabase";
 import type { PlanId } from "@/lib/pro";
+import { useSiteConfig } from "@/lib/siteConfig";
 
 const ERR: Record<string, DictKey> = {
   promo_not_found: "promo.errNotFound",
@@ -25,6 +26,7 @@ export function PromoInput({ plan, city, onApplied }: { plan: PlanId; city: stri
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const { feature } = useSiteConfig();
 
   const apply = async () => {
     setBusy(true);
@@ -44,6 +46,7 @@ export function PromoInput({ plan, city, onApplied }: { plan: PlanId; city: stri
     onApplied?.();
   };
 
+  if (!feature("promo_codes")) return null;
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 text-sm font-semibold text-brand-dark">

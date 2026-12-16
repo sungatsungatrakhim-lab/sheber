@@ -8,6 +8,7 @@ import { Briefcase, Calendar, Info, Star, Tag } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, BackHeader, Card, FavButton, ProBadge, Rating, Verified } from "@/components/ui";
 import { ServiceCard, usePriceText } from "@/components/Cards";
+import { useSiteConfig } from "@/lib/siteConfig";
 import { ReportButton } from "@/components/ReportButton";
 import { LoadingPage } from "@/components/Loading";
 import { isPublic, useData } from "@/lib/data";
@@ -18,6 +19,7 @@ export function ProView({ id }: { id: string }) {
   const { t, tr } = useI18n();
   const { findPerson, services, reviews, loading } = useData();
   const price = usePriceText();
+  const { feature } = useSiteConfig();
   const [about, setAbout] = useState("");
   const [prices, setPrices] = useState<{ name: string; from?: number; to?: number }[]>([]);
 
@@ -71,7 +73,7 @@ export function ProView({ id }: { id: string }) {
           {about && <p className="mt-4 whitespace-pre-line leading-relaxed text-ink/90">{about}</p>}
         </Card>
 
-        {prices.length > 0 && (
+        {prices.length > 0 && feature("price_list") && (
           <Card className="p-4">
             <h2 className="mb-2 flex items-center gap-1.5 font-bold">
               <Tag size={18} className="text-brand" /> {t("pr.title")}

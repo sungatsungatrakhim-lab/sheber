@@ -11,6 +11,7 @@ import { SupportButton } from "@/components/SupportButton";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { loadHelp, type HelpArticle, type HelpAudience } from "@/lib/help";
+import { useSiteConfig } from "@/lib/siteConfig";
 
 type TabValue = Exclude<HelpAudience, "all">;
 
@@ -20,6 +21,8 @@ export function HelpCenter({ fallback = "/" }: { fallback?: string }) {
   const [list, setList] = useState<HelpArticle[] | null>(null);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<TabValue>("customer");
+  const { feature } = useSiteConfig();
+  const faq = feature("help_center"); // модуль выключен — остаётся только чат поддержки
 
   useEffect(() => {
     loadHelp().then(setList);
@@ -48,6 +51,8 @@ export function HelpCenter({ fallback = "/" }: { fallback?: string }) {
     <AppShell header={false}>
       <BackHeader title={t("help.title")} fallback={fallback} />
       <Page className="max-w-2xl space-y-4 pt-4">
+        {faq && (
+        <>
         <div className="relative">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
           <input className={`${inputCls} pl-11`} placeholder={t("help.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -83,6 +88,8 @@ export function HelpCenter({ fallback = "/" }: { fallback?: string }) {
               </details>
             ))}
           </Card>
+        )}
+        </>
         )}
 
         <Card className="space-y-3 p-5 text-center">

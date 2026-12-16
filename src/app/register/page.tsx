@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { passwordChecks, passwordProblem } from "@/lib/password";
 import { isKzMobile, supabase } from "@/lib/supabase";
+import { useSiteConfig } from "@/lib/siteConfig";
 
 const errKey = { bad_phone: "auth.errPhoneKz", exists: "auth.errExists", wrong: "auth.errWrong", confirm: "auth.errConfirm", weak: "auth.errFill", network: "auth.errNetwork" } as const;
 
@@ -30,6 +31,7 @@ function ageFrom(dateStr: string) {
 export default function RegisterPage() {
   const { t } = useI18n();
   const { signUp } = useStore();
+  const { feature } = useSiteConfig();
   const [busy, setBusy] = useState(false);
   const router = useRouter();
   const [form, setForm] = useState({ name: "", phone: "", password: "", birth: "", agree: false });
@@ -73,7 +75,7 @@ export default function RegisterPage() {
       setError(t(errKey[err as keyof typeof errKey] ?? "auth.errNetwork"));
       return;
     }
-    if (promo) {
+    if (promo && feature("promo_codes")) {
       await supabase.rpc("attach_promo", { p_code: promo });
       try {
         localStorage.removeItem("sheber.promo");
@@ -116,9 +118,11 @@ export default function RegisterPage() {
           </div>
         </Field>
 
+        {feature("promo_codes") && (
         <Field label={t("promo.regLabel")}>
           <input className={`${inputCls} uppercase`} maxLength={30} value={promo} placeholder="AIDA30" onChange={(e) => setPromo(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))} />
         </Field>
+        )}
 
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" checked={form.agree} onChange={(e) => setForm({ ...form, agree: e.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-brand)]" />

@@ -12,6 +12,7 @@ import { canPostServices, useStore } from "@/lib/store";
 import { categories, findSub } from "@/data/catalog";
 import { suggestSub } from "@/lib/suggest";
 import { useMyPro } from "@/lib/pro";
+import { useSiteConfig } from "@/lib/siteConfig";
 import { cities, cityDistricts, DEFAULT_CITY } from "@/data/cities";
 import { useCity } from "@/lib/city";
 import type { OrderWhen, ServiceFormat } from "@/data/mock";
@@ -90,7 +91,8 @@ export function CreateForm({ mode, initial }: { mode: "order" | "service"; initi
   // Подсказка категории по названию и описанию (сама ничего не выбирает)
   const [dismissed, setDismissed] = useState("");
   const suggested = useMemo(() => suggestSub(`${form.title} ${form.description}`), [form.title, form.description]);
-  const hint = suggested && suggested !== form.subId && suggested !== dismissed ? findSub(suggested) : null;
+  const { feature } = useSiteConfig();
+  const hint = feature("category_hint") && suggested && suggested !== form.subId && suggested !== dismissed ? findSub(suggested) : null;
   const blocked = mode === "service" && !canPostServices(role);
 
   const addFiles = async (list: File[]) => {

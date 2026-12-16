@@ -2,6 +2,7 @@
 
 // Главная: 4 варианта по роли — гость, пользователь, мастер, компания
 
+import { Fragment } from "react";
 import Link from "next/link";
 import { Briefcase, Building2, Calendar, Crown, Plus, Search } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
@@ -16,9 +17,11 @@ import { isPublic, useData } from "@/lib/data";
 import { useCity } from "@/lib/city";
 import { ScrollRow } from "@/components/ScrollRow";
 import { SpecialOffers } from "@/components/SpecialOffers";
+import { HeroCarousel } from "@/components/HeroCarousel";
+import { useSiteConfig } from "@/lib/siteConfig";
 
 export default function HomePage() {
-  const { t, tr } = useI18n();
+  const { t, tr, lang } = useI18n();
   const { role, profile } = useStore();
   const isPro = role === "master" || role === "company";
   const { services: allServices, orders: allOrders, findPerson } = useData();
@@ -26,12 +29,17 @@ export default function HomePage() {
   const services = allServices.filter((s) => isPublic(s) && cityMatch(s.city));
   const orders = allOrders.filter((o) => isPublic(o) && cityMatch(o.city));
 
+  const { home } = useSiteConfig();
   const hero = {
     guest: { title: t("home.guestTitle"), sub: t("home.guestSub") },
     user: { title: `${t("home.hello")} ${profile.name}! 👋`, sub: t("home.userSub") },
     master: { title: `${t("home.hi")} ${profile.name}! 👋`, sub: t("home.masterSub") },
     company: { title: `${t("home.company")} ${profile.name} 👋`, sub: t("home.companySub") },
   }[role];
+  // Заголовок для гостей можно поменять в админке
+  const custom = role === "guest" ? { title: lang === "kk" ? home.title_kk || home.title_ru : home.title_ru, sub: lang === "kk" ? home.sub_kk || home.sub_ru : home.sub_ru } : null;
+  const heroTitle = custom?.title || hero.title;
+  const heroSub = custom?.sub || hero.sub;
 
   // Сначала продвигаемые услуги, затем анкеты PRO
   const rank = (s: (typeof services)[number]) => (s.top ? 2 : findPerson(s.ownerId)?.pro ? 1 : 0);
@@ -41,22 +49,12 @@ export default function HomePage() {
   return (
     <AppShell>
       <Page className="space-y-6 pt-4">
-        {/* Баннер */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-100 via-brand-50 to-white p-5 sm:p-8">
-          <div className="relative z-10 max-w-[64%] sm:max-w-[60%]">
-            <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{hero.title}</h1>
-            <p className="mt-2 text-sm text-muted sm:text-base">{hero.sub}</p>
-          </div>
-          <div className="absolute right-4 top-1/2 flex h-24 w-24 -translate-y-1/2 items-center justify-center rounded-[1.75rem] bg-brand text-white shadow-xl shadow-brand/30 sm:right-8 sm:h-32 sm:w-32">
-            {role === "company" ? <Building2 className="h-14 w-14 sm:h-20 sm:w-20" /> : <LogoMark size={64} className="sm:scale-125" />}
-          </div>
-          <div className="relative z-10 mt-5 flex gap-1.5" aria-hidden="true">
-            <span className="h-2 w-5 rounded-full bg-brand" />
-            <span className="h-2 w-2 rounded-full bg-brand-200" />
-            <span className="h-2 w-2 rounded-full bg-brand-200" />
-          </div>
-        </section>
-
+        {/* Баннер: приветствие + баннеры из админки (Конструктор → Баннеры) */}
+        <HeroCarousel
+          title={heroTitle}
+          sub={heroSub}
+          art={role === "company" ? <Building2 className="h-14 w-14 sm:h-20 sm:w-20" /> : <LogoMark size={64} className="sm:scale-125" />}
+        />
         {/* Две главные кнопки */}
         <section className="grid grid-cols-2 gap-3">
           {isPro ? (
@@ -100,7 +98,13 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* Категории */}
+        {/* Блоки главной — порядок и видимость задаются в админке (Конструктор → Главная) */}
+        {home.blocks
+          .filter((b) => b.on)
+          .map((b) => (
+            <Fragment key={b.id}>
+              {b.id === "categories" && (
+                <>
         <section>
           <SectionTitle title={t("home.categories")} href="/catalog/categories" />
           <ScrollRow className="-mx-4 flex gap-3 px-4 pb-1 sm:mx-0 sm:px-0">
@@ -118,8 +122,11 @@ export default function HomePage() {
             ))}
           </ScrollRow>
         </section>
-
-        {/* Рекомендации */}
+                </>
+              )}
+              {b.id === "offers" && <SpecialOffers cityMatch={cityMatch} />}
+              {b.id === "recommended" && (
+                <>
         {isPro ? (
           <section>
             <SectionTitle
@@ -136,8 +143,6 @@ export default function HomePage() {
             {freshOrders.length === 0 && <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("city.emptyOrders")}</p>}
           </section>
         ) : (
-          <>
-          <SpecialOffers cityMatch={cityMatch} />
           <section>
             <SectionTitle icon={<Crown size={20} />} title={t("home.recServices")} sub={t("home.recServicesSub")} href="/catalog" />
             <div className="grid gap-3 md:grid-cols-2">
@@ -147,9 +152,11 @@ export default function HomePage() {
             </div>
             {topServices.length === 0 && <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("city.emptyServices")}</p>}
           </section>
-          </>
         )}
-
+                </>
+              )}
+            </Fragment>
+          ))}
       </Page>
     </AppShell>
   );

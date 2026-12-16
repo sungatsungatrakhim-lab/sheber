@@ -59,6 +59,7 @@ import { OrderTimer } from "@/components/OrderTimer";
 import { TariffCards } from "@/components/TariffCards";
 import { ProTools } from "@/components/ProTools";
 import { PromoInput } from "@/components/PromoInput";
+import { useSiteConfig } from "@/lib/siteConfig";
 import { usePlans, useMyPro, type PlanId } from "@/lib/pro";
 
 export function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
@@ -174,7 +175,8 @@ export function EditPage() {
   const { profile, updateProfile, ready, role } = useStore();
   const [form, setForm] = useState({ name: "", email: "", birthIso: "", about: "" });
   const [prices, setPrices] = useState<PriceRow[]>([]);
-  const isPro = canPostServices(role);
+  const { feature } = useSiteConfig();
+  const isPro = canPostServices(role) && feature("price_list");
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

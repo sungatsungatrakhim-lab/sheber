@@ -1,4 +1,9 @@
-// Логотип «Шебер»: домик с гаечным ключом и молотком (как в утверждённом дизайне)
+"use client";
+
+// Логотип «Шебер»: домик с гаечным ключом и молотком (как в утверждённом дизайне).
+// Название и картинку логотипа можно заменить в админке (Конструктор → Бренд).
+import { useSiteConfig } from "@/lib/siteConfig";
+import { useI18n } from "@/lib/i18n";
 
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
@@ -12,10 +17,18 @@ export function LogoMark({ size = 32, className = "" }: { size?: number; classNa
 }
 
 export function Logo({ className = "" }: { className?: string }) {
+  const { brand } = useSiteConfig();
+  const { lang } = useI18n();
+  const name = (lang === "kk" ? brand.name_kk : brand.name_ru) || "Шебер";
   return (
     <span className={`inline-flex items-center gap-1.5 text-brand ${className}`}>
-      <LogoMark size={30} />
-      <span className="hidden text-xl font-extrabold tracking-tight text-ink min-[400px]:inline">Шебер</span>
+      {brand.logo_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={brand.logo_url} alt="" className="h-[30px] w-auto max-w-[120px] object-contain" />
+      ) : (
+        <LogoMark size={30} />
+      )}
+      <span className="hidden text-xl font-extrabold tracking-tight text-ink min-[400px]:inline">{name}</span>
     </span>
   );
 }

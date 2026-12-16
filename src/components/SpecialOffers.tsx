@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { findSub } from "@/data/catalog";
+import { useSiteConfig } from "@/lib/siteConfig";
 
 interface Offer {
   id: number;
@@ -24,6 +25,7 @@ export function SpecialOffers({ cityMatch }: { cityMatch: (city: string) => bool
   const { t, tr, lang } = useI18n();
   const { services, findPerson } = useData();
   const [offers, setOffers] = useState<Offer[]>([]);
+  const { feature } = useSiteConfig();
 
   useEffect(() => {
     supabase
@@ -38,7 +40,7 @@ export function SpecialOffers({ cityMatch }: { cityMatch: (city: string) => bool
   const list = offers
     .map((o) => ({ o, s: services.find((x) => x.id === o.service_id && x.status === "approved") }))
     .filter((x): x is { o: Offer; s: NonNullable<typeof x.s> } => !!x.s && cityMatch(x.s.city ?? ""));
-  if (!list.length) return null;
+  if (!list.length || !feature("special_offers")) return null;
 
   return (
     <section>

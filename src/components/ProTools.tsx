@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import type { MyPro } from "@/lib/pro";
+import { useSiteConfig } from "@/lib/siteConfig";
 import type { Service } from "@/data/mock";
 
 export function ProTools({ service, my, onChange }: { service: Service; my: MyPro; onChange: () => void }) {
@@ -19,8 +20,11 @@ export function ProTools({ service, my, onChange }: { service: Service; my: MyPr
   const [text, setText] = useState("");
   const [textKk, setTextKk] = useState("");
   const [now] = useState(() => Date.now());
+  const { feature } = useSiteConfig();
   const plan = my.plan;
-  if (!my.pro || !plan) return null;
+  const canPromote = feature("promotions") && plan && plan.promos_per_month > 0;
+  const canOffer = feature("special_offers") && plan && plan.offers_per_month > 0;
+  if (!my.pro || !plan || (!canPromote && !canOffer)) return null;
 
   const promosLeft = Math.max(0, plan.promos_per_month - my.promos_used);
   const offersLeft = Math.max(0, plan.offers_per_month - my.offers_used);
@@ -53,8 +57,8 @@ export function ProTools({ service, my, onChange }: { service: Service; my: MyPr
 
   return (
     <div className="mt-2 space-y-2 border-t border-line pt-2">
-      <div className={`grid gap-2 ${plan.offers_per_month > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
-        {boosted ? (
+      <div className={`grid gap-2 ${canOffer && canPromote ? "grid-cols-2" : "grid-cols-1"}`}>
+        {!canPromote ? null : boosted ? (
           <span className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-50 text-sm font-semibold text-amber-800">
             <Rocket size={16} /> {t("pro.promoted").replace("{date}", date(service.boostedUntil!))}
           </span>
@@ -68,7 +72,7 @@ export function ProTools({ service, my, onChange }: { service: Service; my: MyPr
             <Rocket size={16} /> {t("pro.promote")} ({promosLeft})
           </button>
         )}
-        {plan.offers_per_month > 0 && (
+        {canOffer && (
           <button
             type="button"
             disabled={busy || offersLeft === 0}
