@@ -1,18 +1,17 @@
 "use client";
 
-// Экран загрузки, пока данные приходят из базы
+// Экран загрузки, пока данные приходят из базы: скелетоны карточек вместо надписи
 
-import { Loader2 } from "lucide-react";
 import { AppShell, Page } from "./AppShell";
-import { useI18n } from "@/lib/i18n";
+import { SkeletonCards } from "./Skeletons";
+import Skeleton from "react-loading-skeleton";
 
 export function LoadingPage({ header = true }: { header?: boolean }) {
-  const { t } = useI18n();
   return (
     <AppShell header={header}>
-      <Page className="flex flex-col items-center gap-3 pt-24 text-muted">
-        <Loader2 size={32} className="animate-spin text-brand" />
-        {t("common.loading")}
+      <Page className="space-y-4 pt-4">
+        <Skeleton height={30} width={180} baseColor="#e6eee8" highlightColor="#f5f9f6" borderRadius={12} />
+        <SkeletonCards count={4} />
       </Page>
     </AppShell>
   );

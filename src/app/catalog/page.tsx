@@ -17,6 +17,9 @@ import { useCity } from "@/lib/city";
 import type { OrderWhen } from "@/data/mock";
 import { isPublic, useData } from "@/lib/data";
 import { ScrollRow } from "@/components/ScrollRow";
+import { CityChip } from "@/components/CityPicker";
+import { Crown } from "lucide-react";
+import { ScrollLock } from "@/components/ScrollLock";
 
 type Tab = "services" | "orders";
 type PhotoFilter = "all" | "with" | "without";
@@ -185,6 +188,12 @@ function Catalog() {
 
   const count = tab === "services" ? serviceList.length : orderList.length;
 
+  // Топ-услуги города (продвинутые и PRO) — первым блоком каталога, пока человек ничего не ищет
+  const showTop = tab === "services" && !q && cats.length === 0 && !sub && activeFilterCount === 0;
+  const topList = showTop
+    ? serviceList.filter((s) => s.top || findPerson(s.ownerId)?.pro).slice(0, 10)
+    : [];
+
   return (
     <AppShell>
       <Page className="space-y-4 pt-4">
@@ -198,6 +207,22 @@ function Catalog() {
             { value: "orders", label: t("cat.orders") },
           ]}
         />
+
+        {topList.length > 0 && (
+          <section aria-labelledby="top-title">
+            <h2 id="top-title" className="mb-2 flex items-center gap-2 text-lg font-extrabold">
+              <Crown size={20} className="text-amber-500" /> {t("cat.topTitle")}
+            </h2>
+            <ScrollRow className="-mx-4 flex gap-3 px-4 pb-1 sm:mx-0 sm:px-0">
+              {topList.map((s) => (
+                <div key={s.id} className="w-[calc(100vw-3.5rem)] max-w-[24rem] shrink-0">
+                  <ServiceCard service={s} />
+                </div>
+              ))}
+              <span aria-hidden="true" className="w-1 shrink-0" />
+            </ScrollRow>
+          </section>
+        )}
 
         <div className="flex gap-2">
           <label className="relative flex-1">
@@ -294,6 +319,7 @@ function Catalog() {
 
         {/* Активные категории + сортировка */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
+          <CityChip />
           <span className="text-muted">
             {t("cat.found")}: <b className="text-ink">{count}</b>
           </span>
@@ -356,7 +382,8 @@ function FilterSheet({
   const [f, setF] = useState<Filters>(filters);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center" onClick={onClose}>
+    <div className="fixed inset-0 overscroll-contain z-50 flex items-end justify-center bg-black/40 md:items-center" onClick={onClose}>
+      <ScrollLock />
       <div
         role="dialog"
         aria-modal="true"

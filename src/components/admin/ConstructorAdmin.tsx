@@ -20,6 +20,7 @@ import {
   type Maintenance,
   type ModuleKey,
 } from "@/lib/siteConfig";
+import { SkeletonRows } from "@/components/Skeletons";
 
 type Key = "brand" | "home" | "banners" | "modules" | "maintenance";
 
@@ -117,7 +118,7 @@ export function ConstructorAdmin() {
   const { loaded } = useSiteConfig();
   const { t } = useI18n();
   // форма берёт текущие настройки при открытии — ждём, пока они загрузятся
-  if (!loaded) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (!loaded) return <SkeletonRows />;
   return <ConstructorForm />;
 }
 

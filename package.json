@@ -16,6 +16,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-easy-crop": "^6.2.5",
+    "react-loading-skeleton": "^3.5.0",
     "sharp": "^0.35.6"
   },
   "devDependencies": {

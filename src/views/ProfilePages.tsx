@@ -63,6 +63,7 @@ import { ProTools } from "@/components/ProTools";
 import { PromoInput } from "@/components/PromoInput";
 import { useSiteConfig } from "@/lib/siteConfig";
 import { usePlans, useMyPro, type PlanId } from "@/lib/pro";
+import { SkeletonRows } from "@/components/Skeletons";
 
 export function Shell({ title, children, fallback = "/profile" }: { title: string; children: React.ReactNode; fallback?: string }) {
   const { role, ready } = useStore();
@@ -713,7 +714,7 @@ export function StatsPage() {
     <Shell title={t("prof.stats")}>
       <p className="text-sm font-semibold text-muted">{t("prof.last30")}</p>
       {!stats ? (
-        <p className="text-center text-muted">{t("common.loading")}</p>
+        <SkeletonRows />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -844,7 +845,7 @@ export function DocumentsPage() {
       )}
       <p className="text-sm font-semibold text-muted">{t("prof.uploadedDocs")}</p>
       {!docs ? (
-        <p className="text-center text-muted">{t("common.loading")}</p>
+        <SkeletonRows />
       ) : docs.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">{t("docs.empty")}</p>
       ) : (
@@ -925,7 +926,7 @@ export function NotificationSettingsPage() {
       </p>
       <p className="text-sm font-semibold text-muted">{t("prof.notifWhat")}</p>
       {!s ? (
-        <p className="text-center text-muted">{t("common.loading")}</p>
+        <SkeletonRows />
       ) : (
         <Card className="divide-y divide-line overflow-hidden">
           {cats.map(([k, label]) => {
@@ -1039,7 +1040,7 @@ export function PrivacyPage() {
           <Lock size={16} className="mt-0.5 shrink-0" /> {t("pv.client")}
         </p>
       ) : !s ? (
-        <p className="text-center text-muted">{t("common.loading")}</p>
+        <SkeletonRows />
       ) : (
         <>
           <Card className="overflow-hidden">

@@ -9,6 +9,7 @@ import { Button, Card, Toggle, inputCls } from "@/components/ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { HELP_AUDIENCES, loadHelp, type HelpArticle, type HelpAudience } from "@/lib/help";
+import { SkeletonRows } from "@/components/Skeletons";
 
 type Draft = Omit<HelpArticle, "id"> & { id?: number };
 
@@ -58,7 +59,7 @@ export function HelpAdmin() {
     load();
   };
 
-  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (!list) return <SkeletonRows />;
 
   if (draft)
     return (

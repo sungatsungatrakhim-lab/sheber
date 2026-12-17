@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "react-loading-skeleton/dist/skeleton.css";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 

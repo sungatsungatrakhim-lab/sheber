@@ -1,15 +1,42 @@
 "use client";
 
-// Выбор города: кнопка в шапке + окно со списком городов Казахстана,
+// Выбор города: строка в профиле, кнопка в каталоге + окно со списком городов Казахстана,
 // «Весь Казахстан» и «Определить автоматически» (геолокация браузера)
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Globe2, LocateFixed, MapPin, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Globe2, Languages, LocateFixed, MapPin, Search, X } from "lucide-react";
+import { ListRow } from "./ui";
 import { cities, findCity, nearestCity, TOP_CITIES } from "@/data/cities";
 import { useCity } from "@/lib/city";
 import { useI18n } from "@/lib/i18n";
+import { ScrollLock } from "@/components/ScrollLock";
 
-export function CityButton() {
+// Строка «Город» для профиля: город выбирается здесь, а не в шапке
+export function CityRow() {
+  const { t, lang } = useI18n();
+  const { city } = useCity();
+  const [open, setOpen] = useState(false);
+  const label = city === "all" ? t("city.all") : (findCity(city)?.[lang] ?? "");
+  return (
+    <>
+      <ListRow
+        icon={<MapPin size={20} />}
+        title={t("prof.city")}
+        onClick={() => setOpen(true)}
+        right={
+          <span className="flex max-w-[45%] shrink-0 items-center gap-1 text-sm font-semibold text-brand-dark">
+            <span className="truncate">{label}</span>
+            <ChevronRight size={18} className="shrink-0 text-muted" />
+          </span>
+        }
+      />
+      {open && createPortal(<CityDialog onClose={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
+
+// Компактная кнопка города для каталога: видно, в каком городе ищем
+export function CityChip() {
   const { t, lang } = useI18n();
   const { city } = useCity();
   const [open, setOpen] = useState(false);
@@ -19,23 +46,41 @@ export function CityButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="ml-1 inline-flex min-w-0 max-w-[40vw] items-center gap-1 rounded-full px-1.5 py-1 text-sm text-muted sm:px-2 hover:bg-brand-50 sm:max-w-none"
+        className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-dark"
         aria-label={t("city.choose")}
       >
-        <MapPin size={15} className="shrink-0 text-brand" aria-hidden="true" />
-        {city === "all" ? (
-          <>
-            <span className="truncate sm:hidden">{t("city.allShort")}</span>
-            <span className="hidden truncate sm:inline">{label}</span>
-          </>
-        ) : (
-          <span className="truncate">{label}</span>
-        )}
+        <MapPin size={15} className="shrink-0" aria-hidden="true" />
+        <span className="truncate">{label}</span>
         <ChevronDown size={14} className="shrink-0" aria-hidden="true" />
       </button>
-      {/* окно выносим в body: у шапки есть размытие фона, и без этого окно «застревает» внутри неё */}
       {open && createPortal(<CityDialog onClose={() => setOpen(false)} />, document.body)}
     </>
+  );
+}
+
+// Строка «Язык» для профиля: РУС / ҚАЗ
+export function LangRow() {
+  const { t, lang, setLang } = useI18n();
+  return (
+    <ListRow
+      icon={<Languages size={20} />}
+      title={t("prof.language")}
+      right={
+        <div className="flex shrink-0 rounded-full bg-brand-50 p-0.5" role="group" aria-label="Язык / Тіл">
+          {(["ru", "kk"] as const).map((l) => (
+            <button
+              type="button"
+              key={l}
+              onClick={() => setLang(l)}
+              aria-pressed={lang === l}
+              className={`h-8 rounded-full px-3 text-xs font-bold transition ${lang === l ? "bg-brand text-white shadow-sm" : "text-brand-dark"}`}
+            >
+              {l === "ru" ? "РУС" : "ҚАЗ"}
+            </button>
+          ))}
+        </div>
+      }
+    />
   );
 }
 
@@ -87,7 +132,8 @@ function CityDialog({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 overscroll-contain z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <ScrollLock />
       <div role="dialog" aria-modal="true" aria-label={t("city.choose")} className="flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl bg-white p-4 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-xl font-bold">{t("city.choose")}</h2>

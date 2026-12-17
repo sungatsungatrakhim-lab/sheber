@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { loadHelp, type HelpArticle, type HelpAudience } from "@/lib/help";
 import { useSiteConfig } from "@/lib/siteConfig";
+import { SkeletonRows } from "@/components/Skeletons";
 
 type TabValue = Exclude<HelpAudience, "all">;
 
@@ -69,7 +70,7 @@ export function HelpCenter({ fallback = "/" }: { fallback?: string }) {
           />
         )}
 
-        {!list && <p className="text-center text-muted">{t("common.loading")}</p>}
+        {!list && <SkeletonRows />}
         {list && shown.length === 0 && (
           <Card className="p-5 text-center text-sm text-muted">
             <LifeBuoy size={36} className="mx-auto mb-2 text-brand" />

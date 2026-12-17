@@ -8,6 +8,7 @@ import { Button, Card, inputCls } from "@/components/ui";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
+import { SkeletonRows } from "@/components/Skeletons";
 
 interface MyViolation {
   id: number;
@@ -58,7 +59,7 @@ export function ViolationsPage() {
   return (
     <Shell title={t("vio.title")}>
       {!list ? (
-        <p className="text-center text-muted">{t("common.loading")}</p>
+        <SkeletonRows />
       ) : list.length === 0 ? (
         <div className="rounded-3xl bg-white p-8 text-center">
           <ShieldCheck size={44} className="mx-auto text-brand" />

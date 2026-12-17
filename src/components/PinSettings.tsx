@@ -19,6 +19,7 @@ import {
   setPin as savePin,
   type PinStatus,
 } from "@/lib/pin";
+import { SkeletonRows } from "@/components/Skeletons";
 
 type Mode = "idle" | "create" | "change" | "remove";
 type Step = "old" | "new" | "repeat";
@@ -137,7 +138,7 @@ export function PinSettings() {
       <p className="text-sm text-muted">{t("pin.about")}</p>
 
       {!st ? (
-        <p className="text-sm text-muted">{t("common.loading")}</p>
+        <SkeletonRows count={1} />
       ) : mode !== "idle" ? (
         <div className="space-y-4 py-2">
           <p className="text-center font-semibold">{title}</p>

@@ -26,6 +26,7 @@ import {
 import Link from "next/link";
 import { AppShell, Page } from "@/components/AppShell";
 import { Avatar, Button, Card, ListRow, ProBadge, Rating, Verified } from "@/components/ui";
+import { CityRow, LangRow } from "@/components/CityPicker";
 import { useData } from "@/lib/data";
 import { useDeals } from "@/lib/deals";
 import { SupportButton } from "@/components/SupportButton";
@@ -33,6 +34,7 @@ import { MyPlanStatus } from "@/components/PlanStatus";
 import { useMySubscription } from "@/lib/subscription";
 import { hasKey, useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { ScrollLock } from "@/components/ScrollLock";
 
 export default function ProfilePage() {
   const { t, lang } = useI18n();
@@ -71,6 +73,10 @@ export default function ProfilePage() {
               {t("auth.createAccount")}
             </Button>
           </div>
+          <Card className="mt-8 divide-y divide-line overflow-hidden text-left">
+            <CityRow />
+            <LangRow />
+          </Card>
         </Page>
       </AppShell>
     );
@@ -216,6 +222,11 @@ export default function ProfilePage() {
           <ListRow icon={<Settings size={20} />} title={t("prof.settings")} href="/profile/settings" />
         </Card>
 
+        <Card className="divide-y divide-line overflow-hidden">
+          <CityRow />
+          <LangRow />
+        </Card>
+
         <Card className="overflow-hidden">
           <ListRow icon={<LogOut size={20} />} title={t("prof.logout")} onClick={() => setConfirmLogout(true)} danger />
         </Card>
@@ -223,7 +234,8 @@ export default function ProfilePage() {
       </Page>
 
       {confirmLogout && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 md:items-center" onClick={() => setConfirmLogout(false)}>
+        <div className="fixed inset-0 overscroll-contain z-50 flex items-end justify-center bg-black/40 p-4 md:items-center" onClick={() => setConfirmLogout(false)}>
+      <ScrollLock />
           <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-3xl bg-white p-6 text-center" onClick={(e) => e.stopPropagation()}>
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-danger">
               <LogOut size={26} />

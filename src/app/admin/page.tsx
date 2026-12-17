@@ -24,6 +24,7 @@ import { HelpAdmin } from "@/components/admin/HelpAdmin";
 import { PromoAdmin } from "@/components/admin/PromoAdmin";
 import { ConstructorAdmin } from "@/components/admin/ConstructorAdmin";
 import { PlansEditor, GrantPro, OffersModeration } from "@/components/admin/ProAdmin";
+import { SkeletonRows } from "@/components/Skeletons";
 
 type Tab = "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "promo" | "cms" | "settings" | "stats";
 
@@ -231,7 +232,7 @@ function Reports() {
     load();
   };
 
-  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (!list) return <SkeletonRows />;
   const shown = list.filter((r) => (showResolved ? r.status === "resolved" : r.status === "new"));
 
   // кому назначать санкцию: самому пользователю или автору объявления
@@ -338,7 +339,7 @@ function UsersTab() {
         <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
         <input className={`${inputCls} pl-11`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("adm.searchPh")} />
       </label>
-      {!list && <p className="text-center text-muted">{t("common.loading")}</p>}
+      {!list && <SkeletonRows />}
       {list?.length === 0 && <Empty icon={<Users size={40} />} text={t("deal.empty")} />}
       {list?.map((u) => (
         <Card key={u.id} className={`space-y-2 p-4 ${u.blocked ? "border-red-200 bg-red-50/40" : ""}`}>
@@ -406,7 +407,7 @@ function UserDocs({ id }: { id: string }) {
       </button>
       {open && (
         <div className="mt-2 space-y-1">
-          {!files && <p className="text-sm text-muted">{t("common.loading")}</p>}
+          {!files && <SkeletonRows count={2} />}
           {files?.length === 0 && <p className="text-sm text-muted">{t("adm.noDocs")}</p>}
           {files?.map((f) => (
             <button key={f.path} type="button" onClick={() => view(f.path)} className="block w-full truncate rounded-xl bg-gray-50 px-3 py-2 text-left text-sm underline">
@@ -513,7 +514,7 @@ function SettingsTab() {
       </Card>
 
       {!s ? (
-        <p className="text-center text-muted">{t("common.loading")}</p>
+        <SkeletonRows />
       ) : (
         <>
           <Card className="space-y-3 p-4">
@@ -798,7 +799,7 @@ function ViolationsTab() {
   };
   const when = (iso: string) => new Date(iso).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" });
 
-  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (!list) return <SkeletonRows />;
   if (list.length === 0) return <Empty icon={<ShieldCheck size={40} />} text={t("adm.noViolations")} />;
   return (
     <div className="space-y-3">
@@ -901,7 +902,7 @@ function Passwords() {
     load();
   };
 
-  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (!list) return <SkeletonRows />;
   return (
     <div className="space-y-3">
       <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{t("adm.resetHint")}</p>
@@ -975,7 +976,7 @@ function Stats() {
   useEffect(() => {
     supabase.rpc("admin_stats").then(({ data }) => setS(data as Record<string, number>));
   }, []);
-  if (!s) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (!s) return <SkeletonRows />;
   const rows: [string, number, boolean?][] = [
     [t("adm.stUsers"), s.users],
     [t("adm.stUsersWeek"), s.users_week],

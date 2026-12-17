@@ -8,6 +8,7 @@ import { useI18n, type DictKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase";
 import { cities, findCity } from "@/data/cities";
 import type { PlanId } from "@/lib/pro";
+import { SkeletonRows } from "@/components/Skeletons";
 
 type Kind = "discount_pct" | "discount_fixed" | "free_days";
 
@@ -80,7 +81,7 @@ export function PromoAdmin() {
     load();
   };
 
-  if (!list) return <p className="text-center text-muted">{t("common.loading")}</p>;
+  if (!list) return <SkeletonRows />;
 
   if (edit) {
     const n = (v: string) => Number(v.replace(/\D/g, "").slice(0, 7)) || 0;

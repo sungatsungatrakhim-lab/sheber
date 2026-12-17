@@ -21,14 +21,15 @@ export function Logo({ className = "" }: { className?: string }) {
   const { lang } = useI18n();
   const name = (lang === "kk" ? brand.name_kk : brand.name_ru) || "Шебер";
   return (
-    <span className={`inline-flex items-center gap-1.5 text-brand ${className}`}>
+    <span className={`inline-flex items-center gap-2 text-brand ${className}`}>
       {brand.logo_url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={brand.logo_url} alt="" className="h-[30px] w-auto max-w-[120px] object-contain" />
       ) : (
         <LogoMark size={30} />
       )}
-      <span className="hidden text-xl font-extrabold tracking-tight text-ink min-[400px]:inline">{name}</span>
+      {/* leading-none + выравнивание: центр надписи совпадает с центром значка */}
+      <span className="-translate-y-[1.5px] text-xl font-extrabold leading-none tracking-tight text-ink">{name}</span>
     </span>
   );
 }

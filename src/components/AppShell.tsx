@@ -8,7 +8,6 @@ import { usePathname } from "next/navigation";
 import { Bell, Home, LayoutGrid, MessageCircle, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Logo } from "./Logo";
-import { CityButton } from "./CityPicker";
 import { Avatar } from "./ui";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
@@ -29,7 +28,7 @@ function isActive(pathname: string, href: string) {
 
 export function AppShell({ children, header = true }: { children: ReactNode; header?: boolean }) {
   const pathname = usePathname();
-  const { t, lang, setLang } = useI18n();
+  const { t } = useI18n();
   const { role, profile } = useStore();
   const { unreadTotal } = useChats();
   const { incoming } = useDeals();
@@ -44,7 +43,6 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
             <Link href="/" aria-label="Шебер">
               <Logo />
             </Link>
-            <CityButton />
 
             <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Меню">
               {navItems.map(({ href, key }) => (
@@ -61,24 +59,10 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
             </nav>
 
             <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-              {/* Переключатель языка — всегда виден в шапке */}
-              <div className="flex rounded-full bg-brand-50 p-0.5" role="group" aria-label="Язык / Тіл">
-                {(["ru", "kk"] as const).map((l) => (
-                  <button
-                    type="button"
-                    key={l}
-                    onClick={() => setLang(l)}
-                    aria-pressed={lang === l}
-                    className={`h-8 rounded-full px-2 text-xs font-bold sm:px-2.5 transition ${lang === l ? "bg-brand text-white shadow-sm" : "text-brand-dark"}`}
-                  >
-                    {l === "ru" ? "РУС" : "ҚАЗ"}
-                  </button>
-                ))}
-              </div>
               <Link
                 href="/notifications"
                 aria-label={t("n.title")}
-                className="relative flex h-10 w-9 items-center justify-center rounded-full hover:bg-brand-50 sm:w-10"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50"
               >
                 <Bell size={22} />
                 {role !== "guest" && unreadNtf > 0 && (
@@ -91,10 +75,9 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
                 <Link
                   href="/login"
                   aria-label={t("common.login")}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border-2 border-brand px-2.5 text-sm font-semibold text-brand hover:bg-brand-50 min-[400px]:px-3"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border-2 border-brand px-3 text-sm font-semibold text-brand hover:bg-brand-50"
                 >
-                  {/* на узком телефоне только значок — чтобы в шапке хватило места для названия города */}
-                  <User size={16} aria-hidden="true" /> <span className="hidden min-[400px]:inline">{t("common.login")}</span>
+                  <User size={16} aria-hidden="true" /> {t("common.login")}
                 </Link>
               ) : (
                 <Link href="/profile" aria-label={t("nav.profile")}>

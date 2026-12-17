@@ -14,6 +14,7 @@ import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { toJpegIfHeic } from "@/lib/heic";
 import { uploadPhoto } from "@/lib/upload";
+import { ScrollLock } from "@/components/ScrollLock";
 
 // Вырезаем выбранную пользователем область и сохраняем как JPEG 512×512
 async function cropJpeg(src: string, area: Area, size = 512): Promise<Blob> {
@@ -130,7 +131,8 @@ export function AvatarUpload({ name, company }: { name: string; company?: boolea
       {error && !source && <p className="text-center text-sm text-danger">{error}</p>}
 
       {source && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label={t("avatar.cropTitle")}>
+        <div className="fixed inset-0 overscroll-contain z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label={t("avatar.cropTitle")}>
+      <ScrollLock />
           <div className="px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] text-center text-white">
             <div className="font-bold">{t("avatar.cropTitle")}</div>
             <div className="text-sm text-white/70">{t("avatar.cropHint")}</div>

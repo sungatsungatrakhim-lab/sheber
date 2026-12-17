@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
 import { Briefcase, Calendar, Info, Star, Tag } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
+import { ReviewsSection } from "@/components/ReviewsSection";
 import { Avatar, BackHeader, Card, FavButton, ProBadge, Rating, Verified } from "@/components/ui";
 import { ServiceCard, usePriceText } from "@/components/Cards";
 import { useSiteConfig } from "@/lib/siteConfig";
@@ -106,29 +107,7 @@ export function ProView({ id }: { id: string }) {
           {proServices.length === 0 && <p className="rounded-2xl bg-white p-4 text-center text-sm text-muted">{t("pro.noServices")}</p>}
         </section>
 
-        {proReviews.length > 0 && (
-          <section>
-            <h2 className="mb-2 font-bold">
-              {t("card.reviewsTitle")} · {pro.reviews}
-            </h2>
-            <div className="space-y-2">
-              {proReviews.map((r) => (
-                <Card key={r.id} className="p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold">{r.author}</span>
-                    <span className="flex gap-0.5" aria-label={`${r.rating}/5`}>
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} size={14} className={i < r.rating ? "fill-amber-400 text-amber-400" : "text-gray-300"} />
-                      ))}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm">{tr(r.text)}</p>
-                  <p className="mt-1 text-xs text-muted">{r.date}</p>
-                </Card>
-              ))}
-            </div>
-          </section>
-        )}
+        <ReviewsSection list={proReviews} total={pro.reviews ?? proReviews.length} />
 
         <ReportButton kind="user" targetId={id} />
       </Page>

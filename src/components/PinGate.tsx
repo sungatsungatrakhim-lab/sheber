@@ -9,9 +9,11 @@ import { useRouter } from "next/navigation";
 import { Lock, ScanFace } from "lucide-react";
 import { LogoMark } from "./Logo";
 import { PinPad } from "./PinPad";
+import { AppShell, Page } from "./AppShell";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { bioEnabled, bioUnlock, isUnlocked, markUnlocked, pinStatus, verifyPin, watchVisibility } from "@/lib/pin";
+import { SkeletonProfile } from "@/components/Skeletons";
 
 type State = "checking" | "open" | "locked";
 
@@ -105,7 +107,13 @@ export function PinGate({ children }: { children: ReactNode }) {
 
   if (state === "open") return <>{children}</>;
   if (state === "checking")
-    return <div className="flex min-h-[60vh] items-center justify-center text-muted">{t("common.loading")}</div>;
+    return (
+      <AppShell>
+        <Page className="pt-4">
+          <SkeletonProfile />
+        </Page>
+      </AppShell>
+    );
 
   const locked = !!lockedUntil && new Date(lockedUntil).getTime() > now;
   return (

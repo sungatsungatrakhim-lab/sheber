@@ -59,7 +59,7 @@ export const DEFAULT_CONFIG: SiteConfig = {
     sub_ru: "",
     sub_kk: "",
     blocks: [
-      { id: "categories", on: true },
+      { id: "categories", on: false },
       { id: "offers", on: true },
       { id: "recommended", on: true },
     ],
