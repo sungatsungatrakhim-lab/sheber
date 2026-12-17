@@ -25,67 +25,94 @@ import { PromoAdmin } from "@/components/admin/PromoAdmin";
 import { ConstructorAdmin } from "@/components/admin/ConstructorAdmin";
 import { PlansEditor, GrantPro, OffersModeration } from "@/components/admin/ProAdmin";
 import { SkeletonRows } from "@/components/Skeletons";
+import { useStaff, type Perm } from "@/lib/staff";
+import { AnalyticsAdmin, AuditLog, FinanceAdmin, RoleBanner, StaffHome, TeamAdmin } from "@/components/admin/StaffAdmin";
 
-type Tab = "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "promo" | "cms" | "settings" | "stats";
+type Tab = "home" | "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "promo" | "cms" | "settings" | "stats" | "finance" | "team" | "audit";
+
+// Вкладка → право, без которого её не видно (сервер всё равно проверяет права сам)
+const TAB_PERM: Record<Exclude<Tab, "home">, Perm> = {
+  moderation: "moderation", reports: "reports", users: "users", violations: "violations", passwords: "passwords",
+  help: "help", promo: "promo", cms: "constructor", settings: "tariffs", stats: "stats", finance: "finance", team: "team", audit: "audit",
+};
 
 export default function AdminPage() {
   const { t } = useI18n();
   const { profile, ready } = useStore();
-  const [tab, setTab] = useState<Tab>("moderation");
+  const { staff, can } = useStaff();
+  const [tab, setTab] = useState<Tab>("home");
   useEffect(() => {
     // открыть нужную вкладку по ссылке из уведомления (/admin?tab=passwords)
-    const q = new URLSearchParams(window.location.search).get("tab");
+    const q = new URLSearchParams(window.location.search).get("tab") as Tab | null;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q === "passwords" || q === "help" || q === "promo" || q === "cms" || q === "reports" || q === "users" || q === "violations" || q === "settings" || q === "stats") setTab(q);
+    if (q && (q === "home" || q in TAB_PERM)) setTab(q);
   }, []);
   const { services, orders } = useData();
   const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
 
   if (!ready) return null;
-  if (!profile.isAdmin)
+  if (!profile.isAdmin || (staff && (!staff.role || staff.suspended)))
     return (
       <AppShell header={false}>
         <BackHeader title={t("adm.title")} fallback="/profile" />
         <Page className="max-w-md pt-16 text-center">
           <ShieldCheck size={48} className="mx-auto text-muted" />
-          <p className="mt-3 text-muted">{t("adm.noAccess")}</p>
+          <p className="mt-3 text-muted">{staff?.suspended ? t("staff.suspended") : t("adm.noAccess")}</p>
           <Button href="/" className="mt-5">
             {t("create.toHome")}
           </Button>
         </Page>
       </AppShell>
     );
+  if (!staff)
+    return (
+      <AppShell header={false}>
+        <BackHeader title={t("adm.title")} fallback="/profile" />
+        <Page className="max-w-3xl pt-4">
+          <SkeletonRows />
+        </Page>
+      </AppShell>
+    );
+
+  const all: { value: Tab; label: string; count?: number }[] = [
+    { value: "home", label: t("adm.tabHome") },
+    { value: "moderation", label: t("adm.tabModeration"), count: pending },
+    { value: "reports", label: t("adm.tabReports") },
+    { value: "users", label: t("adm.tabUsers") },
+    { value: "violations", label: t("adm.tabViolations") },
+    { value: "passwords", label: t("adm.tabPasswords") },
+    { value: "help", label: t("adm.tabHelp") },
+    { value: "promo", label: t("adm.tabPromo") },
+    { value: "cms", label: t("adm.tabCms") },
+    { value: "settings", label: t("adm.tabSettings") },
+    { value: "stats", label: t("adm.tabAnalytics") },
+    { value: "finance", label: t("adm.tabFinance") },
+    { value: "team", label: t("adm.tabTeam") },
+    { value: "audit", label: t("adm.tabAudit") },
+  ];
+  const tabs = all.filter((x) => x.value === "home" || can(TAB_PERM[x.value as Exclude<Tab, "home">]));
+  const current = tabs.some((x) => x.value === tab) ? tab : "home";
 
   return (
     <AppShell header={false}>
       <BackHeader title={t("adm.title")} fallback="/profile" />
       <Page className="max-w-3xl space-y-4 pt-4">
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "moderation", label: t("adm.tabModeration"), count: pending },
-            { value: "reports", label: t("adm.tabReports") },
-            { value: "users", label: t("adm.tabUsers") },
-            { value: "violations", label: t("adm.tabViolations") },
-            { value: "passwords", label: t("adm.tabPasswords") },
-            { value: "help", label: t("adm.tabHelp") },
-            { value: "promo", label: t("adm.tabPromo") },
-            { value: "cms", label: t("adm.tabCms") },
-            { value: "settings", label: t("adm.tabSettings") },
-            { value: "stats", label: t("adm.tabStats") },
-          ]}
-        />
-        {tab === "moderation" && <Moderation />}
-        {tab === "reports" && <Reports />}
-        {tab === "users" && <UsersTab />}
-        {tab === "violations" && <ViolationsTab />}
-        {tab === "passwords" && <Passwords />}
-        {tab === "help" && <HelpAdmin />}
-        {tab === "promo" && <PromoAdmin />}
-        {tab === "cms" && <ConstructorAdmin />}
-        {tab === "settings" && <SettingsTab />}
-        {tab === "stats" && <Stats />}
+        {staff.role && <RoleBanner role={staff.role} />}
+        <Segmented value={current} onChange={setTab} options={tabs} />
+        {current === "home" && <StaffHome go={(x) => setTab(x as Tab)} />}
+        {current === "moderation" && <Moderation />}
+        {current === "reports" && <Reports />}
+        {current === "users" && <UsersTab />}
+        {current === "violations" && <ViolationsTab />}
+        {current === "passwords" && <Passwords />}
+        {current === "help" && <HelpAdmin />}
+        {current === "promo" && <PromoAdmin />}
+        {current === "cms" && <ConstructorAdmin />}
+        {current === "settings" && <SettingsTab />}
+        {current === "stats" && <AnalyticsAdmin legacy={<Stats />} />}
+        {current === "finance" && <FinanceAdmin />}
+        {current === "team" && <TeamAdmin />}
+        {current === "audit" && <AuditLog />}
       </Page>
     </AppShell>
   );
@@ -213,6 +240,7 @@ interface Report {
 }
 
 function Reports() {
+  const { can } = useStaff();
   const { t, tr } = useI18n();
   const { findPerson, services, orders } = useData();
   const [list, setList] = useState<Report[] | null>(null);
@@ -281,7 +309,7 @@ function Reports() {
                 <Button size="sm" variant="outline" onClick={() => resolve(r.id)}>
                   <Check size={16} /> {t("adm.markResolved")}
                 </Button>
-                {reportedUser(r) && <SanctionForm userId={reportedUser(r)!} reportId={r.id} onDone={load} />}
+                {reportedUser(r) && can("block") && <SanctionForm userId={reportedUser(r)!} reportId={r.id} onDone={load} />}
               </>
             )}
           </Card>
@@ -313,6 +341,7 @@ function UsersTab() {
   const [q, setQ] = useState("");
   const [list, setList] = useState<AdminUser[] | null>(null);
   const [busyId, setBusyId] = useState("");
+  const { can } = useStaff();
 
   const load = useCallback(async (search: string) => {
     const { data } = await supabase.rpc("admin_users", { p_search: search });
@@ -360,7 +389,7 @@ function UsersTab() {
             </div>
             {u.blocked && <span className="shrink-0 rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">{t("adm.blocked")}</span>}
           </div>
-          {!u.is_admin && (
+          {!u.is_admin && can("block") && (
             <div className="grid grid-cols-2 gap-2">
               <Button size="sm" variant={u.blocked ? "outline" : "danger"} disabled={busyId === u.id} onClick={() => set(u.id, { p_blocked: !u.blocked })}>
                 <Ban size={15} /> {u.blocked ? t("adm.unblock") : t("adm.block")}
@@ -372,8 +401,8 @@ function UsersTab() {
               )}
             </div>
           )}
-          {!u.is_admin && <SanctionForm userId={u.id} onDone={() => load(q)} />}
-          {(u.account_type === "master" || u.account_type === "company") && <GrantPro id={u.id} onDone={reload} />}
+          {!u.is_admin && can("block") && <SanctionForm userId={u.id} onDone={() => load(q)} />}
+          {can("tariffs") && (u.account_type === "master" || u.account_type === "company") && <GrantPro id={u.id} onDone={reload} />}
           {u.account_type === "company" && <UserDocs id={u.id} />}
         </Card>
       ))}
