@@ -3,13 +3,15 @@
 // Панели по ролям (ТЗ v3, раздел 14; макет «Шебер — әкімшілік панель»):
 // главная сотрудника, аналитика по периодам, финансы, команда, журнал действий.
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Ban, Crown, History, Settings2, ShieldCheck, UserPlus, Wallet } from "lucide-react";
 import { Button, Card, Segmented, Toggle, inputCls } from "@/components/ui";
 import { SkeletonRows, SkeletonTiles } from "@/components/Skeletons";
 import { useI18n, type DictKey } from "@/lib/i18n";
 import { formatPhone, supabase } from "@/lib/supabase";
 import { ALL_PERMS, ROLE_PRESETS, type Perm, type StaffRole, useStaff } from "@/lib/staff";
+import { Avatar } from "@/components/ui";
+import { Badge, BigButton, EmptyNote, H1, Pills, Table, fmtDT, useL } from "@/components/admin/AdminV2";
 
 const ROLE_ICON: Record<StaffRole, ReactNode> = {
   owner: <Crown size={22} />,
@@ -305,7 +307,7 @@ export function FinanceAdmin() {
 
 type StaffRow = { id: string; name: string; phone: string | null; role: StaffRole; perms: Perm[]; suspended: boolean };
 
-const PERM_KEY: Record<Perm, DictKey> = {
+export const PERM_KEY: Record<Perm, DictKey> = {
   moderation: "perm.moderation", reports: "perm.reports", users: "perm.users", block: "perm.block",
   violations: "perm.violations", passwords: "perm.passwords", help: "perm.help", promo: "perm.promo",
   tariffs: "perm.tariffs", constructor: "perm.constructor", stats: "perm.stats", finance: "perm.finance",
@@ -357,7 +359,7 @@ export function TeamAdmin() {
   );
 }
 
-function StaffCard({ row, isOwner, canSuspend, onSuspend, onDone }: { row: StaffRow; isOwner: boolean; canSuspend: boolean; onSuspend: () => void; onDone: () => void }) {
+export function StaffCard({ row, isOwner, canSuspend, onSuspend, onDone }: { row: StaffRow; isOwner: boolean; canSuspend: boolean; onSuspend: () => void; onDone: () => void }) {
   const { t } = useI18n();
   const [edit, setEdit] = useState(false);
   return (
@@ -462,7 +464,7 @@ function RoleEditor({ id, initialRole, initialPerms, onDone }: { id: string; ini
   );
 }
 
-function AddStaff({ onDone }: { onDone: () => void }) {
+export function AddStaff({ onDone }: { onDone: () => void }) {
   const { t } = useI18n();
   const [phone, setPhone] = useState("");
   const [found, setFound] = useState<{ id: string; name: string; role: StaffRole | null } | null | undefined>(undefined);
@@ -569,5 +571,170 @@ export function AuditLog() {
         </Card>
       )}
     </div>
+  );
+}
+
+/* ---------- Команда (вид по макету) ---------- */
+
+export function TeamV2() {
+  const { t, lang } = useI18n();
+  const L = useL();
+  const { staff } = useStaff();
+  const isOwner = staff?.role === "owner";
+  const [tab, setTab] = useState<"admin" | "moderator" | "roles">("admin");
+  const [list, setList] = useState<StaffRow[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [msg, setMsg] = useState("");
+  const load = useCallback(() => {
+    supabase.rpc("staff_list").then(({ data }) => setList((data as StaffRow[]) ?? []));
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const suspend = async (r: StaffRow) => {
+    setMsg("");
+    const { error } = await supabase.rpc("staff_suspend", { p_id: r.id, p_on: !r.suspended });
+    if (error) return setMsg(errText(t, error.message));
+    load();
+  };
+  const shown = (list ?? []).filter((r) => (tab === "admin" ? r.role !== "moderator" : r.role === "moderator"));
+  const roleKk = { owner: "Иесі", admin: "Әкімші", moderator: "Модератор" };
+  return (
+    <>
+      <H1>{L("Команда", "Команда")}</H1>
+      <Pills
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "admin", label: L("Администраторы", "Әкімшілер") },
+          { value: "moderator", label: L("Модераторы", "Модераторлар") },
+          { value: "roles", label: L("Роли и права", "Рөлдер мен құқықтар") },
+        ]}
+      />
+      {tab === "roles" ? (
+        <Table head={[L("Роль", "Рөлі"), L("Права по умолчанию", "Әдепкі құқықтар")]}>
+          {(["owner", "admin", "moderator"] as StaffRole[]).map((r) => (
+            <tr key={r}>
+              <td className="py-3 pr-3 align-top font-bold">{lang === "kk" ? roleKk[r] : roleLabel(t, r)}</td>
+              <td className="py-3 text-sm text-muted">{r === "owner" ? t("staff.ownerAll") : ROLE_PRESETS[r].map((p) => t(PERM_KEY[p])).join(" · ")}</td>
+            </tr>
+          ))}
+        </Table>
+      ) : (
+        <>
+          {isOwner && (
+            <div className="flex justify-end">
+              <div className="w-full sm:w-80">
+                <BigButton onClick={() => setAdding(!adding)}>+ {L("Добавить сотрудника", "Қызметкер қосу")}</BigButton>
+              </div>
+            </div>
+          )}
+          {adding && <div className="mb-4"><AddStaff onDone={() => { setAdding(false); load(); }} /></div>}
+          {!isOwner && <p className="mb-3 rounded-2xl bg-brand-50 p-3 text-sm text-brand-dark">{t("staff.adminNote")}</p>}
+          {msg && <p role="alert" className="mb-3 rounded-2xl bg-red-50 p-3 text-sm text-danger">{msg}</p>}
+          {!list ? (
+            <SkeletonRows />
+          ) : shown.length === 0 ? (
+            <EmptyNote>{L("Пока никого", "Әзірге ешкім жоқ")}</EmptyNote>
+          ) : (
+            <Table head={[L("Сотрудник", "Қызметкер"), L("Роль", "Рөлі"), L("Статус", "Мәртебесі")]}>
+              {shown.map((r) => (
+                <Fragment key={r.id}>
+                  <tr className="cursor-pointer hover:bg-gray-50/70" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                    <td className="py-3 pr-3">
+                      <span className="flex items-center gap-2.5">
+                        <Avatar name={r.name} size={36} personId={r.id} />
+                        {r.name}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-3">{lang === "kk" ? roleKk[r.role] : roleLabel(t, r.role)}</td>
+                    <td className="py-3">
+                      <Badge tone={r.suspended ? "red" : "green"}>{r.suspended ? L("Неактивен", "Белсенді емес") : L("Активен", "Белсенді")}</Badge>
+                    </td>
+                  </tr>
+                  {open === r.id && (
+                    <tr>
+                      <td colSpan={3} className="py-2">
+                        <StaffCard row={r} isOwner={isOwner} onSuspend={() => suspend(r)} onDone={load} canSuspend={isOwner || r.role === "moderator"} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </Table>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+/* ---------- Журнал действий (вид по макету) ---------- */
+
+export function AuditV2({ mine }: { mine?: boolean }) {
+  const { t } = useI18n();
+  const L = useL();
+  const [now] = useState(() => Date.now());
+  const today = new Date(now).toISOString().slice(0, 10);
+  const [from, setFrom] = useState(() => new Date(now - 30 * 86400000).toISOString().slice(0, 10));
+  const [to, setTo] = useState(today);
+  const [act, setAct] = useState("");
+  const [list, setList] = useState<AuditRow[] | null>(null);
+  const days = Math.min(366, Math.max(1, Math.ceil((now - new Date(from).getTime()) / 86400000) + 1));
+  useEffect(() => {
+    let alive = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setList(null);
+    (mine ? supabase.rpc("my_actions", { p_days: days }) : supabase.rpc("admin_audit", { p_days: days })).then(
+      ({ data }) => alive && setList((data as AuditRow[]) ?? []),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [days, mine]);
+  const end = new Date(to + "T23:59:59").getTime();
+  const inRange = (list ?? []).filter((r) => new Date(r.created_at).getTime() <= end);
+  const actions = Array.from(new Set(inRange.map((r) => r.action)));
+  const shown = inRange.filter((r) => !act || r.action === act);
+  const dateCls = "h-11 rounded-xl border border-line bg-white px-3 text-[15px]";
+  return (
+    <>
+      <H1>{mine ? L("История действий", "Әрекеттер тарихы") : L("Журнал действий", "Әрекеттер журналы")}</H1>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <select value={act} onChange={(e) => setAct(e.target.value)} className={`${dateCls} font-semibold`} aria-label={L("Действие", "Әрекет")}>
+          <option value="">{L("Все действия", "Барлық әрекеттер")}</option>
+          {actions.map((a) => (
+            <option key={a} value={a}>
+              {actionLabel(t, a)}
+            </option>
+          ))}
+        </select>
+        <span className="flex items-center gap-1.5">
+          <input type="date" className={dateCls} value={from} max={to} onChange={(e) => setFrom(e.target.value || from)} aria-label={L("С", "Бастап")} />
+          –
+          <input type="date" className={dateCls} value={to} min={from} max={today} onChange={(e) => setTo(e.target.value || to)} aria-label={L("По", "Дейін")} />
+        </span>
+      </div>
+      {!list ? (
+        <SkeletonRows />
+      ) : shown.length === 0 ? (
+        <EmptyNote>{t("audit.empty")}</EmptyNote>
+      ) : (
+        <Table head={mine ? [L("Дата и время", "Күні және уақыты"), L("Действие", "Әрекет"), L("Объект", "Нысан")] : [L("Дата и время", "Күні және уақыты"), L("Действие", "Әрекет"), L("Сотрудник", "Қызметкер"), L("Объект", "Нысан")]}>
+          {shown.map((r) => (
+            <tr key={r.id}>
+              <td className="whitespace-nowrap py-3 pr-3">{fmtDT(r.created_at)}</td>
+              <td className="py-3 pr-3">
+                {actionLabel(t, r.action)}
+                {r.details && <span className="block max-w-[28rem] truncate text-sm text-muted">{r.details}</span>}
+              </td>
+              {!mine && <td className="py-3 pr-3 text-sm">{r.admin_name ?? "—"}</td>}
+              <td className="py-3">{r.target_id ? `#${r.target_id.slice(0, 8)}` : "—"}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </>
   );
 }

@@ -5,11 +5,11 @@
 // Все действия выполняют функции базы admin_*: они сами проверяют, что вы администратор,
 // и записывают действие в журнал admin_log.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { BadgeCheck, Ban, BarChart3, Check, FileText, Flag, KeyRound, Search, ShieldCheck, Users, X } from "lucide-react";
+import { BadgeCheck, Ban, Building2, Check, FileText, Flag, KeyRound, ShieldCheck, Wrench, X } from "lucide-react";
 import { AppShell, Page } from "@/components/AppShell";
-import { BackHeader, Button, Card, PhotoPlaceholder, Segmented, Toggle, inputCls } from "@/components/ui";
+import { Avatar, BackHeader, Button, Card, Toggle, inputCls } from "@/components/ui";
 import { loadSettings, formatDate } from "@/lib/settings";
 import { loadCityConf, type CityConf } from "@/lib/subscription";
 import { cities, findCity } from "@/data/cities";
@@ -27,42 +27,49 @@ import { PlansEditor, PromoPriceEditor, GrantPro, OffersModeration } from "@/com
 import { SkeletonRows } from "@/components/Skeletons";
 import { ROLE_PRESETS, useStaff, type Perm, type StaffRole } from "@/lib/staff";
 import { BroadcastAdmin, CatalogAdmin, OrdersAdmin, SupportAdmin } from "@/components/admin/MoreAdmin";
-import { AnalyticsAdmin, AuditLog, FinanceAdmin, RoleBanner, StaffHome, TeamAdmin } from "@/components/admin/StaffAdmin";
+import {
+  AdminHome, AdminShell, AnalyticsV2, Badge, EmptyNote, FinanceV2, H1, H2, IntegrationsV2, Kpi, MENUS, ModeratorHome, OwnerHome, Pills,
+  RowItem, SearchBar, SettingsV2, Table, Thumb, fmtDay, roleName, screenPerm, useL, type Screen,
+} from "@/components/admin/AdminV2";
+import { usePlans, planFeatures } from "@/lib/pro";
+import { AuditV2, TeamV2, actionLabel } from "@/components/admin/StaffAdmin";
 
-type Tab =
-  | "home" | "moderation" | "reports" | "support" | "users" | "orders" | "violations" | "passwords" | "help" | "promo"
-  | "catalog" | "broadcast" | "cms" | "settings" | "stats" | "finance" | "team" | "audit";
-
-// Вкладка → право, без которого её не видно (сервер всё равно проверяет права сам)
-const TAB_PERM: Record<Exclude<Tab, "home">, Perm> = {
-  moderation: "moderation", reports: "reports", support: "support", users: "users", orders: "orders", violations: "violations", passwords: "passwords",
-  catalog: "catalog", broadcast: "notify",
-  help: "help", promo: "promo", cms: "constructor", settings: "tariffs", stats: "stats", finance: "finance", team: "team", audit: "audit",
-};
+// Экран → что показать. Меню и права — в components/admin/AdminV2.tsx (по макету заказчика).
+type Sub = Screen | "brand" | "free" | "modules";
 
 export default function AdminPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const L = useL();
   const { profile, ready } = useStore();
   const { staff, can: canReal } = useStaff();
-  const [tab, setTab] = useState<Tab>("home");
-  // Владелец может посмотреть панель так, как её видит модератор или администратор
+  const [screen, setScreen] = useState<Sub>("home");
+  // Владелец может посмотреть панель так, как её видит администратор или модератор (плашка роли сверху)
   const [preview, setPreview] = useState<StaffRole>("owner");
+  const [counts, setCounts] = useState<Partial<Record<Screen, number>>>({});
   useEffect(() => {
-    // открыть нужную вкладку по ссылке из уведомления (/admin?tab=passwords)
-    const q = new URLSearchParams(window.location.search).get("tab") as Tab | null;
+    // открыть нужный раздел по ссылке из уведомления (/admin?tab=support)
+    const q = new URLSearchParams(window.location.search).get("tab");
+    const map: Record<string, Sub> = { passwords: "passwords", users: "users", support: "support", reports: "reports", moderation: "moderation", violations: "blocks", appeals: "appeals" };
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (q && (q === "home" || q in TAB_PERM)) setTab(q);
+    if (q && map[q]) setScreen(map[q]);
   }, []);
-  const { services, orders } = useData();
-  const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
-  const [supportNew, setSupportNew] = useState(0);
   useEffect(() => {
     if (!profile.isAdmin) return;
-    const load = () => supabase.rpc("support_count").then(({ data }) => setSupportNew(Number(data) || 0));
+    const load = () =>
+      supabase.rpc("admin_dashboard").then(({ data }) => {
+        const d = (data ?? {}) as Record<string, number>;
+        setCounts({
+          moderation: (d.pending_services ?? 0) + (d.pending_orders ?? 0),
+          ads: d.pending_services,
+          reports: d.reports_new,
+          appeals: d.appeals_new,
+          support: d.support_new,
+        });
+      });
     load();
     const timer = setInterval(load, 30000);
     return () => clearInterval(timer);
-  }, [profile.isAdmin, tab]);
+  }, [profile.isAdmin, screen]);
 
   if (!ready) return null;
   if (!profile.isAdmin || (staff && (!staff.role || staff.suspended)))
@@ -80,219 +87,363 @@ export default function AdminPage() {
     );
   if (!staff)
     return (
-      <AppShell header={false}>
-        <BackHeader title={t("adm.title")} fallback="/profile" />
-        <Page className="max-w-3xl pt-4">
-          <SkeletonRows />
-        </Page>
-      </AppShell>
+      <div className="mx-auto max-w-3xl p-6">
+        <SkeletonRows />
+      </div>
     );
 
   const isOwner = staff.role === "owner";
-  const viewRole: StaffRole = isOwner ? preview : (staff.role ?? "moderator");
+  const role: StaffRole = isOwner ? preview : (staff.role ?? "moderator");
   const can = (p: Perm) => (isOwner && preview !== "owner" ? ROLE_PRESETS[preview].includes(p) : canReal(p));
-
-  const all: { value: Tab; label: string; count?: number }[] = [
-    { value: "home", label: t("adm.tabHome") },
-    { value: "moderation", label: t("adm.tabModeration"), count: pending },
-    { value: "reports", label: t("adm.tabReports") },
-    { value: "support", label: t("adm.tabSupport"), count: supportNew || undefined },
-    { value: "users", label: t("adm.tabUsers") },
-    { value: "orders", label: t("adm.tabOrders") },
-    { value: "violations", label: t("adm.tabViolations") },
-    { value: "passwords", label: t("adm.tabPasswords") },
-    { value: "help", label: t("adm.tabHelp") },
-    { value: "promo", label: t("adm.tabPromo") },
-    { value: "catalog", label: t("adm.tabCatalog") },
-    { value: "broadcast", label: t("adm.tabBroadcast") },
-    { value: "cms", label: t("adm.tabCms") },
-    { value: "settings", label: t("adm.tabSettings") },
-    { value: "stats", label: t("adm.tabAnalytics") },
-    { value: "finance", label: t("adm.tabFinance") },
-    { value: "team", label: t("adm.tabTeam") },
-    { value: "audit", label: t("adm.tabAudit") },
-  ];
-  const tabs = all.filter((x) => x.value === "home" || can(TAB_PERM[x.value as Exclude<Tab, "home">]));
-  const current = tabs.some((x) => x.value === tab) ? tab : "home";
+  const allowed = (sc: Screen) => {
+    const need = screenPerm(sc, role);
+    return !need || need.some(can);
+  };
+  const menu = MENUS[role].filter(allowed);
+  // текущий раздел (для подразделов настроек подсвечиваем «Настройки»)
+  const settingsSub = ["brand", "free", "modules", "integrations"].includes(screen) || (isOwner && preview === "owner" && screen === "catalog");
+  const active: Screen = settingsSub ? "settings" : menu.includes(screen as Screen) ? (screen as Screen) : "home";
+  const view: Sub = settingsSub || menu.includes(screen as Screen) || screen === "passwords" ? screen : "home";
+  const go = (x: Sub) => {
+    setScreen(x);
+    window.scrollTo({ top: 0 });
+  };
+  const back = (to: Sub, label: string) => (
+    <button type="button" onClick={() => go(to)} className="mb-3 text-sm font-semibold text-brand-dark">
+      ← {label}
+    </button>
+  );
+  const toSettings = back("settings", L("Настройки", "Баптаулар"));
 
   return (
-    <AppShell header={false}>
-      <BackHeader title={t("adm.title")} fallback="/profile" />
-      <Page className="max-w-6xl pt-4">
-       <div className="lg:flex lg:items-start lg:gap-6">
-        {/* Боковое меню на компьютере, как в макете */}
-        <nav className="hidden w-56 shrink-0 space-y-1 rounded-3xl bg-white p-2 lg:sticky lg:top-4 lg:block" aria-label={t("adm.title")}>
-          {tabs.map((x) => (
-            <button
-              key={x.value}
-              type="button"
-              onClick={() => setTab(x.value)}
-              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold ${
-                current === x.value ? "bg-brand text-white" : "text-ink hover:bg-brand-50"
-              }`}
-            >
-              {x.label}
-              {x.count ? <span className={`rounded-full px-1.5 text-xs ${current === x.value ? "bg-white/25" : "bg-brand-50 text-brand-dark"}`}>{x.count}</span> : null}
-            </button>
+    <AdminShell role={role} canSwitch={isOwner} onRole={(r) => { setPreview(r); go("home"); }} menu={menu} current={active} counts={counts} onNav={go}>
+      {isOwner && preview !== "owner" && (
+        <p className="mb-4 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+          {t("staff.previewNote").replace("{role}", roleName(preview, lang).toLowerCase())}
+        </p>
+      )}
+      {view === "home" && (role === "owner" ? <OwnerHome /> : role === "admin" ? <AdminHome /> : <ModeratorHome actionText={(x) => actionLabel(t, x)} />)}
+      {view === "analytics" && <AnalyticsV2 />}
+      {view === "users" && <UsersV2 preset="all" canPasswords={can("passwords")} onPasswords={() => go("passwords")} />}
+      {view === "companies" && <UsersV2 preset="company" canPasswords={false} onPasswords={() => {}} />}
+      {view === "passwords" && (
+        <>
+          {back("users", L("Пользователи", "Пайдаланушылар"))}
+          <H1>{L("Восстановление паролей", "Құпиясөзді қалпына келтіру")}</H1>
+          <Passwords />
+        </>
+      )}
+      {view === "content" && <ContentV2 canHelp={can("help")} canCms={can("constructor")} />}
+      {view === "tariffs" && <TariffsV2 canPromo={can("promo")} />}
+      {view === "finance" && <FinanceV2 title="finance" />}
+      {view === "payments" && <FinanceV2 title="payments" />}
+      {view === "team" && <TeamV2 />}
+      {view === "settings" && <SettingsV2 go={(x) => go(x as Sub)} />}
+      {view === "brand" && (
+        <>
+          {toSettings}
+          <H1>{L("Основные настройки", "Негізгі баптаулар")}</H1>
+          <ConstructorAdmin />
+        </>
+      )}
+      {view === "modules" && (
+        <>
+          {toSettings}
+          <H1>{L("Системные функции", "Жүйелік функциялар")}</H1>
+          <ConstructorAdmin />
+        </>
+      )}
+      {view === "free" && (
+        <>
+          {toSettings}
+          <H1>{L("Бесплатный период и цены по городам", "Тегін кезең және қалалар бойынша бағалар")}</H1>
+          <SettingsTab />
+        </>
+      )}
+      {view === "integrations" && (
+        <>
+          {toSettings}
+          <IntegrationsV2 />
+        </>
+      )}
+      {view === "catalog" && (
+        <>
+          {isOwner && preview === "owner" && toSettings}
+          <CatalogAdmin />
+        </>
+      )}
+      {view === "moderation" && <ModerationV2 kinds={["service", "order"]} title={L("Модерация", "Модерация")} />}
+      {view === "ads" && <ModerationV2 kinds={["service"]} title={L("Объявления", "Жарнамалар")} offers />}
+      {view === "orders" && (role === "moderator" ? <ModerationV2 kinds={["order"]} title={L("Заказы на проверке", "Тексерістегі тапсырыстар")} /> : <OrdersAdmin />)}
+      {view === "reports" && <ReportsV2 />}
+      {view === "support" && <SupportAdmin />}
+      {view === "broadcast" && <BroadcastAdmin />}
+      {view === "audit" && <AuditV2 />}
+      {view === "history" && <AuditV2 mine />}
+      {view === "appeals" && <AppealsV2 />}
+      {view === "blocks" && (
+        <>
+          <H1>{L("Блокировки", "Бұғаттаулар")}</H1>
+          <ViolationsTab />
+        </>
+      )}
+    </AdminShell>
+  );
+}
+
+/* ---------- Контент (владелец): центр помощи и главная страница ---------- */
+
+function ContentV2({ canHelp, canCms }: { canHelp: boolean; canCms: boolean }) {
+  const L = useL();
+  const [tab, setTab] = useState<"help" | "cms">(canHelp ? "help" : "cms");
+  return (
+    <>
+      <H1>{L("Контент", "Контент")}</H1>
+      <Pills
+        value={tab}
+        onChange={setTab}
+        options={[
+          ...(canHelp ? [{ value: "help" as const, label: L("Центр помощи", "Көмек орталығы") }] : []),
+          ...(canCms ? [{ value: "cms" as const, label: L("Главная, баннеры, бренд", "Басты бет, баннерлер, бренд") }] : []),
+        ]}
+      />
+      {tab === "help" ? <HelpAdmin /> : <ConstructorAdmin />}
+    </>
+  );
+}
+
+/* ---------- Тарифы: две карточки как в макете, ниже — настройки ---------- */
+
+function TariffsV2({ canPromo }: { canPromo: boolean }) {
+  const { lang } = useI18n();
+  const L = useL();
+  const { plans } = usePlans();
+  const [prices, setPrices] = useState<{ master_price: number; company_price: number } | null>(null);
+  const [edit, setEdit] = useState(false);
+  const [tab, setTab] = useState<"prices" | "pro" | "promo">("prices");
+  useEffect(() => {
+    supabase
+      .from("settings")
+      .select("master_price,company_price")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => setPrices((data as { master_price: number; company_price: number }) ?? null));
+  }, []);
+  const card = (id: "master" | "company", icon: ReactNode, name: string) => {
+    const feats = planFeatures(plans.find((x) => x.id === id), lang);
+    const price = id === "master" ? prices?.master_price : prices?.company_price;
+    return (
+      <div className="flex flex-col rounded-3xl border border-line bg-white p-5 text-center">
+        <div className="mx-auto text-brand">{icon}</div>
+        <div className="mt-2 text-xl font-extrabold">{name}</div>
+        <div className="mt-1 text-2xl font-extrabold text-brand">
+          ₸ {(price ?? 0).toLocaleString("ru-RU")} / {L("мес", "ай")}
+        </div>
+        <ul className="mt-3 flex-1 space-y-1.5 text-[15px]">
+          {feats.map((f) => (
+            <li key={f}>✓ {f}</li>
           ))}
-        </nav>
-        <div className="min-w-0 flex-1 space-y-4">
-        {isOwner && (
-          <div className="space-y-1.5">
-            <span className="block text-sm font-semibold text-muted">{t("staff.previewAs")}</span>
-            <div>
-              <Segmented
-                value={preview}
-                onChange={setPreview}
-                options={[
-                  { value: "owner", label: t("staff.owner") },
-                  { value: "admin", label: t("staff.admin") },
-                  { value: "moderator", label: t("staff.moderator") },
-                ]}
-              />
-            </div>
-          </div>
-        )}
-        {staff.role && <RoleBanner role={viewRole} />}
-        {isOwner && preview !== "owner" && (
-          <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-            {t("staff.previewNote").replace("{role}", preview === "admin" ? t("staff.admin").toLowerCase() : t("staff.moderator").toLowerCase())}
-          </p>
-        )}
-        <div className="lg:hidden">
-          <Segmented value={current} onChange={setTab} options={tabs} />
-        </div>
-        {current === "home" && <StaffHome go={(x) => setTab(x as Tab)} />}
-        {current === "moderation" && <Moderation />}
-        {current === "reports" && <Reports />}
-        {current === "users" && <UsersTab />}
-        {current === "violations" && <ViolationsTab />}
-        {current === "passwords" && <Passwords />}
-        {current === "help" && <HelpAdmin />}
-        {current === "promo" && <PromoAdmin />}
-        {current === "cms" && <ConstructorAdmin />}
-        {current === "settings" && <SettingsTab />}
-        {current === "stats" && <AnalyticsAdmin legacy={<Stats />} />}
-        {current === "finance" && <FinanceAdmin />}
-        {current === "team" && <TeamAdmin />}
-        {current === "audit" && <AuditLog />}
-        {current === "support" && <SupportAdmin />}
-        {current === "orders" && <OrdersAdmin />}
-        {current === "catalog" && <CatalogAdmin />}
-        {current === "broadcast" && <BroadcastAdmin />}
-        </div>
-       </div>
-      </Page>
-    </AppShell>
-  );
-}
-
-/* ---------- Модерация ---------- */
-
-function Moderation() {
-  const { t } = useI18n();
-  const { services, orders } = useData();
-  const items = [
-    ...services.filter((s) => s.status === "pending").map((s) => ({ kind: "service" as const, item: s })),
-    ...orders.filter((o) => o.status === "pending").map((o) => ({ kind: "order" as const, item: o })),
-  ].sort((a, b) => a.item.createdAt - b.item.createdAt); // сначала старые — по очереди
-
+        </ul>
+        <button
+          type="button"
+          onClick={() => {
+            setEdit(true);
+            setTab("prices");
+            setTimeout(() => document.getElementById("tariff-edit")?.scrollIntoView({ behavior: "smooth" }), 50);
+          }}
+          className="mt-4 h-12 rounded-2xl bg-brand text-base font-bold text-white hover:bg-brand-dark"
+        >
+          {L("Изменить", "Өңдеу")}
+        </button>
+      </div>
+    );
+  };
   return (
-    <div className="space-y-3">
-      <OffersModeration />
-      {items.length === 0 && <Empty icon={<Check size={40} />} text={t("adm.noPending")} />}
-      {items.map(({ kind, item }) => (
-        <ModerationCard key={item.id} kind={kind} item={item} />
-      ))}
-    </div>
+    <>
+      <H1>{L("Тарифы", "Тарифтер")}</H1>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {card("master", <Wrench size={40} />, L("Мастер", "Шебер"))}
+        {card("company", <Building2 size={40} />, L("Компания", "Компания"))}
+      </div>
+      {!edit ? (
+        <button type="button" onClick={() => setEdit(true)} className="mt-4 text-sm font-semibold text-brand-dark">
+          {L("PRO, акции, промокоды и цены по городам →", "PRO, акциялар, промокодтар және қалалар бойынша бағалар →")}
+        </button>
+      ) : (
+        <div id="tariff-edit" className="mt-6">
+          <Pills
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "prices", label: L("Цены и бесплатный период", "Бағалар және тегін кезең") },
+              { value: "pro", label: L("PRO и продвижение", "PRO және жылжыту") },
+              ...(canPromo ? [{ value: "promo" as const, label: L("Промокоды", "Промокодтар") }] : []),
+            ]}
+          />
+          {tab === "prices" && <SettingsTab />}
+          {tab === "pro" && (
+            <div className="space-y-3">
+              <PlansEditor />
+              <PromoPriceEditor />
+              <OffersModeration />
+            </div>
+          )}
+          {tab === "promo" && <PromoAdmin />}
+        </div>
+      )}
+    </>
   );
 }
 
-function ModerationCard({ kind, item }: { kind: "service" | "order"; item: ReturnType<typeof useData>["services"][number] | ReturnType<typeof useData>["orders"][number] }) {
-  const { t, tr } = useI18n();
+/* ---------- Модерация: список и проверка объявления (как в макете) ---------- */
+
+type ModItem = { kind: "service" | "order"; item: ReturnType<typeof useData>["services"][number] | ReturnType<typeof useData>["orders"][number] };
+
+function ModerationV2({ kinds, title, offers }: { kinds: ("service" | "order")[]; title: string; offers?: boolean }) {
+  const { tr } = useI18n();
+  const L = useL();
+  const { services, orders, findPerson } = useData();
+  const [open, setOpen] = useState<ModItem | null>(null);
+  const items: ModItem[] = [
+    ...(kinds.includes("service") ? services.filter((s) => s.status === "pending").map((s) => ({ kind: "service" as const, item: s })) : []),
+    ...(kinds.includes("order") ? orders.filter((o) => o.status === "pending").map((o) => ({ kind: "order" as const, item: o })) : []),
+  ].sort((x, y) => x.item.createdAt - y.item.createdAt); // сначала старые — по очереди
+
+  if (open) return <ModerationDetail m={open} onBack={() => setOpen(null)} />;
+  return (
+    <>
+      <H1>{title}</H1>
+      {items.length === 0 && <EmptyNote>{L("Всё проверено — новых нет", "Барлығы тексерілді — жаңасы жоқ")}</EmptyNote>}
+      {items.map((m) => {
+        const ownerId = "ownerId" in m.item ? m.item.ownerId : m.item.customerId;
+        return (
+          <RowItem
+            key={m.item.id}
+            thumb={<Thumb src={m.item.photoUrls?.[0]} />}
+            title={tr(m.item.title)}
+            sub={`${m.kind === "service" ? L("Объявление", "Жарнама") : L("Заказ", "Тапсырыс")} · ${findPerson(ownerId)?.name ?? "—"}`}
+            date={fmtDay(new Date(m.item.createdAt).toISOString())}
+            action={L("Проверить", "Тексеру")}
+            onClick={() => setOpen(m)}
+          />
+        );
+      })}
+      {offers && (
+        <>
+          <H2>{L("Спецпредложения PRO", "PRO арнайы ұсыныстары")}</H2>
+          <OffersModeration />
+        </>
+      )}
+    </>
+  );
+}
+
+function ModerationDetail({ m, onBack }: { m: ModItem; onBack: () => void }) {
+  const { t, tr, lang } = useI18n();
+  const L = useL();
   const { findPerson, reload } = useData();
   const price = usePriceText();
-  const [rejecting, setRejecting] = useState(false);
+  const [mode, setMode] = useState<null | "reject" | "fix">(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const isService = kind === "service";
+  const { kind, item } = m;
   const ownerId = "ownerId" in item ? item.ownerId : item.customerId;
   const owner = findPerson(ownerId);
   const found = findSub(item.subId);
   const priceText = "ownerId" in item ? price(item.priceFrom, item.priceTo, item.negotiable) : price(item.budgetFrom, item.budgetTo, item.negotiable);
+  const cityName = findCity((item as { city?: string }).city)?.[lang] ?? "—";
   const reasons = [t("adm.r1"), t("adm.r2"), t("adm.r3"), t("adm.r4")];
-
   const act = async (approve: boolean) => {
     setBusy(true);
     setError("");
-    const { error: err } = await supabase.rpc("admin_moderate", { p_kind: kind, p_id: item.id, p_approve: approve, p_reason: approve ? null : reason });
+    const text = mode === "fix" ? `${L("Нужно исправить", "Түзету керек")}: ${reason}` : reason;
+    const { error: err } = await supabase.rpc("admin_moderate", { p_kind: kind, p_id: item.id, p_approve: approve, p_reason: approve ? null : text });
     setBusy(false);
-    if (err) setError(err.message.includes("reason_required") ? t("adm.needReason") : t("deal.errGeneric"));
-    else reload();
+    if (err) return setError(err.message.includes("reason_required") ? t("adm.needReason") : t("deal.errGeneric"));
+    await reload();
+    onBack();
   };
-
   return (
-    <Card className="space-y-3 p-4">
-      <div className="flex gap-3">
-        <PhotoPlaceholder icon={found?.category.icon ?? "wrench"} src={item.photoUrls?.[0]} thumb photos={item.photos} className="h-20 w-20 shrink-0 rounded-xl" />
-        <div className="min-w-0 flex-1">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${isService ? "bg-brand-50 text-brand-dark" : "bg-blue-50 text-blue-800"}`}>
-            {isService ? t("adm.service") : t("adm.order")}
-          </span>
-          <Link href={isService ? `/services/${item.id}` : `/orders/${item.id}`} className="mt-1 block font-bold hover:underline">
+    <div className="flex min-h-[70dvh] flex-col">
+      <button type="button" onClick={onBack} className="mb-3 self-start text-sm font-semibold text-brand-dark">
+        ← {L("К списку", "Тізімге")}
+      </button>
+      <H1>{kind === "service" ? L("Проверка объявления", "Жарнаманы тексеру") : L("Проверка заказа", "Тапсырысты тексеру")}</H1>
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <div className="w-full shrink-0 sm:w-64">
+          {item.photoUrls?.[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.photoUrls[0]} alt="" className="aspect-[4/3] w-full rounded-2xl object-cover" />
+          ) : (
+            <span className="block aspect-[4/3] w-full rounded-2xl bg-gradient-to-br from-[#d8c3a5] to-[#8b6f4e]" />
+          )}
+          {item.photoUrls && item.photoUrls.length > 1 && (
+            <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+              {item.photoUrls.slice(1).map((u) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-14 w-14 rounded-lg object-cover" /></a>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="space-y-1.5 text-[15px]">
+          <Link href={kind === "service" ? `/services/${item.id}` : `/orders/${item.id}`} className="block text-xl font-extrabold leading-snug hover:underline">
             {tr(item.title)}
           </Link>
-          <div className="text-sm text-muted">{found ? `${tr(found.category.name)} → ${tr(found.sub.name)}` : item.subId}</div>
-          <div className="text-sm font-semibold text-brand-dark">{priceText}</div>
-          <div className="text-xs text-muted">
-            {owner?.name ?? "—"} · {tr(item.district)}
+          <div>
+            {owner?.name ?? "—"} · {kind === "service" ? L("Мастер", "Шебер") : L("Заказчик", "Тапсырыс беруші")}
+          </div>
+          <div>{priceText}</div>
+          <div>
+            {L("Категория", "Санат")}: {found ? tr(found.category.name) : "—"}
+          </div>
+          <div>
+            {L("Город", "Қала")}: {cityName}
           </div>
         </div>
       </div>
-      <p className="line-clamp-4 rounded-xl bg-page p-3 text-sm">{tr(item.description)}</p>
-      {item.photoUrls && item.photoUrls.length > 1 && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {item.photoUrls.map((u) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" /></a>
-          ))}
-        </div>
-      )}
+      <H2>{L("Описание", "Сипаттама")}</H2>
+      <p className="whitespace-pre-wrap text-[15px]">{tr(item.description)}</p>
 
-      {!rejecting ? (
-        <div className="grid grid-cols-2 gap-2">
-          <Button size="md" disabled={busy} onClick={() => act(true)}>
-            <Check size={18} /> {t("adm.approve")}
-          </Button>
-          <Button size="md" variant="outline" disabled={busy} onClick={() => setRejecting(true)}>
-            <X size={18} /> {t("adm.reject")}
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-2 rounded-2xl bg-red-50 p-3">
-          <p className="text-sm font-semibold text-danger">{t("adm.reasonTitle")}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {reasons.map((r) => (
-              <button type="button" key={r} onClick={() => setReason(r)} className={`rounded-full px-3 py-1 text-xs font-semibold ${reason === r ? "bg-danger text-white" : "bg-white text-ink"}`}>
-                {r}
-              </button>
-            ))}
+      <div className="mt-auto pt-6">
+        {mode && (
+          <div className="mb-3 space-y-2 rounded-2xl bg-red-50 p-3">
+            <p className="text-sm font-semibold text-danger">{mode === "fix" ? L("Что нужно исправить?", "Не түзету керек?") : t("adm.reasonTitle")}</p>
+            {mode === "reject" && (
+              <div className="flex flex-wrap gap-1.5">
+                {reasons.map((r) => (
+                  <button type="button" key={r} onClick={() => setReason(r)} className={`rounded-full px-3 py-1 text-xs font-semibold ${reason === r ? "bg-danger text-white" : "bg-white text-ink"}`}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+            <input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("adm.reasonPh")} maxLength={300} />
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="md" variant="danger" disabled={busy || !reason.trim()} onClick={() => act(false)}>
+                {mode === "fix" ? L("Отправить на правки", "Түзетуге жіберу") : t("adm.rejectConfirm")}
+              </Button>
+              <Button size="md" variant="ghost" onClick={() => { setMode(null); setReason(""); }}>
+                {t("common.cancel")}
+              </Button>
+            </div>
           </div>
-          <input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("adm.reasonPh")} maxLength={300} />
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="md" variant="danger" disabled={busy || !reason.trim()} onClick={() => act(false)}>
-              {t("adm.rejectConfirm")}
-            </Button>
-            <Button size="md" variant="ghost" onClick={() => setRejecting(false)}>
-              {t("common.cancel")}
-            </Button>
-          </div>
+        )}
+        {error && <p className="mb-2 text-center text-sm text-danger">{error}</p>}
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <button type="button" disabled={busy} onClick={() => act(true)} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-brand px-2 text-[15px] font-bold text-white hover:bg-brand-dark disabled:opacity-60">
+            <Check size={18} /> {L("Одобрить", "Мақұлдау")}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setMode("reject")} className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-red-300 px-2 text-[15px] font-bold text-danger hover:bg-red-50">
+            <X size={18} /> {L("Отклонить", "Бас тарту")}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setMode("fix")} className="flex h-12 items-center justify-center rounded-xl border-2 border-brand px-2 text-[15px] font-bold text-brand-dark hover:bg-brand-50">
+            {L("Запросить правки", "Түзетулер сұрау")}
+          </button>
         </div>
-      )}
-      {error && <p className="text-center text-sm text-danger">{error}</p>}
-    </Card>
+      </div>
+    </div>
   );
 }
 
@@ -304,19 +455,21 @@ interface Report {
   target_kind: "service" | "order" | "user";
   target_id: string;
   reason: string;
-  status: "new" | "resolved";
+  status: "new" | "in_work" | "resolved";
   created_at: string;
 }
 
-function Reports() {
-  const { can } = useStaff();
-  const { t, tr } = useI18n();
+function ReportsV2() {
+  const L = useL();
+  const { tr } = useI18n();
   const { findPerson, services, orders } = useData();
   const [list, setList] = useState<Report[] | null>(null);
-  const [showResolved, setShowResolved] = useState(false);
+  const [tab, setTab] = useState<"new" | "in_work" | "resolved">("new");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState<Report | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("reports").select("*").order("created_at", { ascending: false }).limit(200);
+    const { data } = await supabase.from("reports").select("*").order("created_at", { ascending: false }).limit(300);
     setList((data as Report[]) ?? []);
   }, []);
   useEffect(() => {
@@ -324,71 +477,211 @@ function Reports() {
     load();
   }, [load]);
 
-  const resolve = async (id: string) => {
-    await supabase.rpc("admin_resolve_report", { p_id: id });
-    load();
+  const kindTitle = (r: Report) =>
+    r.target_kind === "service" ? L("Жалоба на объявление", "Жарнамаға шағым") : r.target_kind === "order" ? L("Жалоба на заказ", "Тапсырысқа шағым") : L("Жалоба на пользователя", "Пайдаланушыға шағым");
+  const thumbOf = (r: Report) =>
+    r.target_kind === "service" ? services.find((x) => x.id === r.target_id)?.photoUrls?.[0] : r.target_kind === "order" ? orders.find((x) => x.id === r.target_id)?.photoUrls?.[0] : findPerson(r.target_id)?.avatarUrl;
+  const targetName = (r: Report) => {
+    if (r.target_kind === "user") return findPerson(r.target_id)?.name ?? "—";
+    const it = r.target_kind === "service" ? services.find((x) => x.id === r.target_id) : orders.find((x) => x.id === r.target_id);
+    return it ? tr(it.title) : L("Удалено", "Жойылған");
   };
 
+  if (open) return <ReportDetail r={open} title={kindTitle(open)} target={targetName(open)} onBack={() => { setOpen(null); load(); }} />;
   if (!list) return <SkeletonRows />;
-  const shown = list.filter((r) => (showResolved ? r.status === "resolved" : r.status === "new"));
-
-  // кому назначать санкцию: самому пользователю или автору объявления
-  const reportedUser = (r: Report) =>
-    r.target_kind === "user" ? r.target_id : r.target_kind === "service" ? services.find((s) => s.id === r.target_id)?.ownerId : orders.find((o) => o.id === r.target_id)?.customerId;
-
-  const targetLabel = (r: Report) => {
-    if (r.target_kind === "user") return { title: findPerson(r.target_id)?.name ?? "—", href: null as string | null };
-    const item = r.target_kind === "service" ? services.find((s) => s.id === r.target_id) : orders.find((o) => o.id === r.target_id);
-    return { title: item ? tr(item.title) : t("adm.deleted"), href: item ? `/${r.target_kind === "service" ? "services" : "orders"}/${r.target_id}` : null };
-  };
-
+  const shown = list.filter((r) => r.status === tab && (!q || (r.reason + targetName(r) + (findPerson(r.reporter_id)?.name ?? "")).toLowerCase().includes(q.toLowerCase())));
   return (
-    <div className="space-y-3">
-      <Segmented
-        value={showResolved ? "resolved" : "new"}
-        onChange={(v) => setShowResolved(v === "resolved")}
+    <>
+      <H1>{L("Жалобы", "Шағымдар")}</H1>
+      <Pills
+        value={tab}
+        onChange={setTab}
         options={[
-          { value: "new", label: t("adm.repNew"), count: list.filter((r) => r.status === "new").length },
-          { value: "resolved", label: t("adm.repResolved") },
+          { value: "new", label: L("Новые", "Жаңа"), count: list.filter((r) => r.status === "new").length },
+          { value: "in_work", label: L("В работе", "Жұмыста") },
+          { value: "resolved", label: L("Решённые", "Шешілген") },
         ]}
       />
-      {shown.length === 0 && <Empty icon={<Flag size={40} />} text={t("adm.noReports")} />}
-      {shown.map((r) => {
-        const target = targetLabel(r);
-        const kindLabel = r.target_kind === "service" ? t("adm.service") : r.target_kind === "order" ? t("adm.order") : t("adm.user");
-        return (
-          <Card key={r.id} className="space-y-2 p-4">
-            <div className="flex items-center justify-between gap-2 text-xs text-muted">
-              <span className="rounded-full bg-red-50 px-2 py-0.5 font-bold text-danger">{kindLabel}</span>
-              <span>{new Date(r.created_at).toLocaleString("ru-RU")}</span>
-            </div>
-            {target.href ? (
-              <Link href={target.href} className="block font-bold hover:underline">
-                {target.title}
-              </Link>
-            ) : (
-              <div className="font-bold">{target.title}</div>
-            )}
-            <p className="rounded-xl bg-page p-3 text-sm">«{r.reason}»</p>
-            <div className="text-xs text-muted">
-              {t("adm.from")}: {findPerson(r.reporter_id)?.name ?? "—"}
-            </div>
-            {r.status === "new" && (
-              <>
-                <Button size="sm" variant="outline" onClick={() => resolve(r.id)}>
-                  <Check size={16} /> {t("adm.markResolved")}
-                </Button>
-                {reportedUser(r) && can("block") && <SanctionForm userId={reportedUser(r)!} reportId={r.id} onDone={load} />}
-              </>
-            )}
-          </Card>
-        );
-      })}
+      <SearchBar value={q} onChange={setQ} placeholder={L("Поиск по жалобам…", "Шағымдар бойынша іздеу…")} />
+      {shown.length === 0 && <EmptyNote>{L("Жалоб нет", "Шағымдар жоқ")}</EmptyNote>}
+      {shown.map((r) => (
+        <RowItem key={r.id} thumb={<Thumb src={thumbOf(r)} />} title={kindTitle(r)} sub={r.reason} date={fmtDay(r.created_at)} action={L("Посмотреть", "Қарау")} onClick={() => setOpen(r)} />
+      ))}
+    </>
+  );
+}
+
+function ReportDetail({ r, title, target, onBack }: { r: Report; title: string; target: string; onBack: () => void }) {
+  const L = useL();
+  const { findPerson, services, orders } = useData();
+  const { can } = useStaff();
+  const [status, setStatus] = useState(r.status);
+  const [sanction, setSanction] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const reported = r.target_kind === "user" ? r.target_id : r.target_kind === "service" ? services.find((s) => s.id === r.target_id)?.ownerId : orders.find((o) => o.id === r.target_id)?.customerId;
+  const href = r.target_kind === "user" ? `/pros/${r.target_id}` : `/${r.target_kind === "service" ? "services" : "orders"}/${r.target_id}`;
+  const photos = r.target_kind === "service" ? services.find((x) => x.id === r.target_id)?.photoUrls : r.target_kind === "order" ? orders.find((x) => x.id === r.target_id)?.photoUrls : undefined;
+  useEffect(() => {
+    // открыли новую жалобу — берём её в работу
+    if (r.status === "new") supabase.rpc("admin_take_report", { p_id: r.id }).then(({ error }) => !error && setStatus("in_work"));
+  }, [r.id, r.status]);
+  const close = async () => {
+    setBusy(true);
+    await supabase.rpc("admin_resolve_report", { p_id: r.id });
+    setBusy(false);
+    onBack();
+  };
+  const row = (k: string, v: ReactNode) => (
+    <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-1.5 text-[15px] sm:grid-cols-[9rem_1fr]">
+      <b>{k}:</b>
+      <span>{v}</span>
+    </div>
+  );
+  return (
+    <div className="flex min-h-[70dvh] flex-col">
+      <button type="button" onClick={onBack} className="mb-3 self-start text-sm font-semibold text-brand-dark">
+        ← {L("К жалобам", "Шағымдарға")}
+      </button>
+      <H1>{L("Жалоба", "Шағым")}</H1>
+      <div className="-mt-2 mb-3">
+        <Badge tone={status === "resolved" ? "gray" : status === "in_work" ? "blue" : "green"}>
+          {status === "resolved" ? L("Решена", "Шешілген") : status === "in_work" ? L("В работе", "Жұмыста") : L("Новая", "Жаңа")}
+        </Badge>
+      </div>
+      {row(L("Тип", "Түрі"), title)}
+      {row(L("От кого", "Кімнен"), findPerson(r.reporter_id)?.name ?? "—")}
+      {row(L("На кого", "Кімге"), <Link href={href} className="underline">{target}</Link>)}
+      {row(L("Причина", "Себебі"), r.reason.split("\n")[0])}
+      {row(L("Описание", "Сипаттама"), r.reason)}
+      {photos && photos.length > 0 &&
+        row(
+          L("Вложения", "Тіркемелер"),
+          <span className="flex flex-wrap gap-2">
+            {photos.slice(0, 4).map((u) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="" className="h-16 w-20 rounded-xl object-cover" /></a>
+            ))}
+          </span>,
+        )}
+      {sanction && reported && (
+        <div className="mt-4">
+          <SanctionForm userId={reported} reportId={r.id} onDone={onBack} />
+        </div>
+      )}
+      {status !== "resolved" && (
+        <div className="mt-auto grid grid-cols-2 gap-3 pt-6">
+          <button
+            type="button"
+            disabled={!reported || !can("block")}
+            onClick={() => setSanction(!sanction)}
+            className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-brand text-[15px] font-bold text-white hover:bg-brand-dark disabled:opacity-50"
+          >
+            <Check size={18} /> {L("Применить меры", "Шара қолдану")}
+          </button>
+          <button type="button" disabled={busy} onClick={close} className="h-12 rounded-xl border-2 border-brand text-[15px] font-bold text-brand-dark hover:bg-brand-50">
+            {L("Закрыть жалобу", "Шағымды жабу")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-/* ---------- Пользователи ---------- */
+/* ---------- Апелляции ---------- */
+
+function AppealsV2() {
+  const { t } = useI18n();
+  const L = useL();
+  const [list, setList] = useState<ViolationRow[] | null>(null);
+  const [tab, setTab] = useState<"new" | "in_work" | "done">("new");
+  const [open, setOpen] = useState<ViolationRow | null>(null);
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data } = await supabase.rpc("admin_violations", { p_user: null });
+    setList(((data as ViolationRow[]) ?? []).filter((v) => v.appeal_id));
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+  const title = (v: ViolationRow) =>
+    v.sanction === "permanent" || v.sanction.endsWith("d") ? L("Апелляция на блокировку", "Бұғаттауға апелляция") : L("Апелляция на предупреждение", "Ескертуге апелляция");
+  const decide = async (accept: boolean) => {
+    if (!open) return;
+    setBusy(true);
+    await supabase.rpc("admin_resolve_appeal", { p_id: open.appeal_id, p_accept: accept, p_answer: answer });
+    setBusy(false);
+    setOpen(null);
+    setAnswer("");
+    load();
+  };
+  if (!list) return <SkeletonRows />;
+  if (open)
+    return (
+      <div className="flex min-h-[70dvh] flex-col">
+        <button type="button" onClick={() => setOpen(null)} className="mb-3 self-start text-sm font-semibold text-brand-dark">
+          ← {L("К апелляциям", "Апелляцияларға")}
+        </button>
+        <H1>{title(open)}</H1>
+        <div className="space-y-1.5 text-[15px]">
+          <div><b>{L("Пользователь", "Пайдаланушы")}:</b> {open.user_name}</div>
+          <div><b>{L("Нарушение", "Бұзушылық")}:</b> {t(`vk.${open.kind}` as DictKey)} · {t(`vs.${open.sanction}` as DictKey)}</div>
+          {open.note && <div><b>{L("Комментарий модерации", "Модерация пікірі")}:</b> {open.note}</div>}
+          <div><b>{L("Дата", "Күні")}:</b> {fmtDay(open.created_at)}</div>
+        </div>
+        <H2>{L("Текст апелляции", "Апелляция мәтіні")}</H2>
+        <p className="rounded-2xl bg-amber-50 p-3 text-[15px]">«{open.appeal_text}»</p>
+        {open.appeal_status === "new" || open.appeal_status === "in_work" ? (
+          <div className="mt-auto space-y-3 pt-6">
+            <input className={inputCls} placeholder={t("adm.answerPh")} value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" disabled={busy} onClick={() => decide(true)} className="h-12 rounded-xl bg-brand text-[15px] font-bold text-white hover:bg-brand-dark">
+                {L("Принять — снять санкцию", "Қабылдау — санкцияны алу")}
+              </button>
+              <button type="button" disabled={busy} onClick={() => decide(false)} className="h-12 rounded-xl border border-red-300 text-[15px] font-bold text-danger hover:bg-red-50">
+                {L("Отклонить", "Қабылдамау")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-4 font-semibold">{open.appeal_status === "accepted" ? t("vio.appealAccepted") : t("vio.appealRejected")}</p>
+        )}
+      </div>
+    );
+  const shown = list.filter((v) => (tab === "new" ? v.appeal_status === "new" : tab === "in_work" ? v.appeal_status === "in_work" : v.appeal_status === "accepted" || v.appeal_status === "rejected"));
+  return (
+    <>
+      <H1>{L("Апелляции", "Апелляциялар")}</H1>
+      <Pills
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "new", label: L("Новые", "Жаңа"), count: list.filter((v) => v.appeal_status === "new").length },
+          { value: "in_work", label: L("В работе", "Жұмыста") },
+          { value: "done", label: L("Решённые", "Шешілген") },
+        ]}
+      />
+      {shown.length === 0 && <EmptyNote>{L("Апелляций нет", "Апелляциялар жоқ")}</EmptyNote>}
+      {shown.map((v) => (
+        <RowItem
+          key={v.id}
+          thumb={<span className="flex h-12 w-12 items-center justify-center text-3xl">📩</span>}
+          title={title(v)}
+          sub={v.user_name}
+          date={fmtDay(v.created_at)}
+          action={L("Посмотреть", "Қарау")}
+          onClick={() => {
+            setOpen(v);
+            if (v.appeal_status === "new" && v.appeal_id) supabase.rpc("admin_take_appeal", { p_id: v.appeal_id }).then(() => load());
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/* ---------- Пользователи: таблица как в макете ---------- */
 
 interface AdminUser {
   id: string;
@@ -404,14 +697,15 @@ interface AdminUser {
   reports: number;
 }
 
-function UsersTab() {
-  const { t } = useI18n();
-  const { reload } = useData();
+function UsersV2({ preset, canPasswords, onPasswords }: { preset: "all" | "company"; canPasswords: boolean; onPasswords: () => void }) {
+  const L = useL();
   const [q, setQ] = useState("");
+  const [kind, setKind] = useState<"all" | "master" | "company" | "blocked">(preset);
+  const [filters, setFilters] = useState(false);
+  const [onlyReports, setOnlyReports] = useState(false);
+  const [onlyVerified, setOnlyVerified] = useState(false);
   const [list, setList] = useState<AdminUser[] | null>(null);
-  const [busyId, setBusyId] = useState("");
-  const [kind, setKind] = useState<"all" | "master" | "company" | "user" | "blocked">("all");
-  const { can } = useStaff();
+  const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async (search: string) => {
     const { data } = await supabase.rpc("admin_users", { p_search: search });
@@ -422,73 +716,133 @@ function UsersTab() {
     return () => clearTimeout(timer);
   }, [q, load]);
 
-  const set = async (id: string, args: { p_blocked?: boolean; p_verified?: boolean }) => {
-    setBusyId(id);
-    await supabase.rpc("admin_set_user", { p_id: id, p_blocked: args.p_blocked ?? null, p_verified: args.p_verified ?? null });
-    await load(q);
-    reload();
-    setBusyId("");
-  };
-
-  const typeLabel = { user: t("deal.client"), master: t("adm.master"), company: t("adm.company") };
-  const shown = (list ?? []).filter((u) => (kind === "all" ? true : kind === "blocked" ? u.blocked : u.account_type === kind));
-
+  const typeLabel = { user: L("Пользователь", "Пайдаланушы"), master: L("Мастер", "Шебер"), company: L("Компания", "Компания") };
+  const shown = (list ?? []).filter(
+    (u) =>
+      (kind === "all" ? true : kind === "blocked" ? u.blocked : u.account_type === kind) &&
+      (!onlyReports || u.reports > 0) &&
+      (!onlyVerified || u.verified),
+  );
+  const opened = list?.find((u) => u.id === open);
+  if (opened) return <UserDetail u={opened} onBack={() => setOpen(null)} onChanged={() => load(q)} />;
   return (
-    <div className="space-y-3">
-      <label className="relative block">
-        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
-        <input className={`${inputCls} pl-11`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("adm.searchPh")} />
-      </label>
-      <Segmented
-        value={kind}
-        onChange={setKind}
-        options={[
-          { value: "all", label: t("adm.fAll"), count: list?.length },
-          { value: "master", label: t("adm.fMasters"), count: list?.filter((u) => u.account_type === "master").length },
-          { value: "company", label: t("adm.fCompanies"), count: list?.filter((u) => u.account_type === "company").length },
-          { value: "user", label: t("adm.fClients"), count: list?.filter((u) => u.account_type === "user").length },
-          { value: "blocked", label: t("adm.fBlocked"), count: list?.filter((u) => u.blocked).length },
-        ]}
-      />
-      {!list && <SkeletonRows />}
-      {list && shown.length === 0 && <Empty icon={<Users size={40} />} text={t("deal.empty")} />}
-      {shown.map((u) => (
-        <Card key={u.id} className={`space-y-2 p-4 ${u.blocked ? "border-red-200 bg-red-50/40" : ""}`}>
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 font-bold">
-                {u.name}
-                {u.verified && <BadgeCheck size={16} className="text-brand" />}
-                {u.is_admin && <ShieldCheck size={16} className="text-brand" />}
-              </div>
-              <div className="text-sm text-muted">
-                {typeLabel[u.account_type]} · {u.phone ? formatPhone(u.phone) : "—"}
-              </div>
-              <div className="text-xs text-muted">
-                {t("adm.since")} {new Date(u.created_at).toLocaleDateString("ru-RU")} · {t("adm.servicesShort")}: {u.services} · {t("adm.ordersShort")}: {u.orders}
-                {u.reports > 0 && <span className="font-bold text-danger"> · {t("adm.tabReports")}: {u.reports}</span>}
-              </div>
-            </div>
-            {u.blocked && <span className="shrink-0 rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">{t("adm.blocked")}</span>}
+    <>
+      <H1 right={canPasswords ? <button type="button" onClick={onPasswords} className="text-sm font-semibold text-brand-dark">{L("Восстановление паролей →", "Құпиясөзді қалпына келтіру →")}</button> : undefined}>
+        {preset === "company" ? L("Компании", "Компаниялар") : L("Пользователи", "Пайдаланушылар")}
+      </H1>
+      {preset === "all" && (
+        <Pills
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "all", label: L("Все", "Барлығы") },
+            { value: "master", label: L("Мастера", "Шеберлер") },
+            { value: "company", label: L("Компании", "Компаниялар") },
+            { value: "blocked", label: L("Заблокированные", "Бұғатталғандар") },
+          ]}
+        />
+      )}
+      <SearchBar value={q} onChange={setQ} placeholder={L("Поиск по имени, телефону, ID…", "Аты, телефоны, ID бойынша іздеу…")} onFilters={() => setFilters(!filters)} filtersOn={onlyReports || onlyVerified} />
+      {filters && (
+        <div className="mb-3 flex flex-wrap gap-4 rounded-2xl border border-line p-3 text-[15px]">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={onlyReports} onChange={(e) => setOnlyReports(e.target.checked)} className="h-4 w-4 accent-[var(--color-brand)]" />
+            {L("Есть жалобы", "Шағымдар бар")}
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={onlyVerified} onChange={(e) => setOnlyVerified(e.target.checked)} className="h-4 w-4 accent-[var(--color-brand)]" />
+            {L("Проверенные", "Тексерілген")}
+          </label>
+        </div>
+      )}
+      {!list ? (
+        <SkeletonRows />
+      ) : shown.length === 0 ? (
+        <EmptyNote>{L("Никого не нашли", "Ешкім табылмады")}</EmptyNote>
+      ) : (
+        <Table head={[L("Пользователь", "Пайдаланушы"), L("Тип", "Түрі"), L("Дата регистрации", "Тіркелген күні"), L("Статус", "Мәртебесі")]}>
+          {shown.map((u) => (
+            <tr key={u.id} className="cursor-pointer hover:bg-gray-50/70" onClick={() => setOpen(u.id)}>
+              <td className="py-3 pr-3">
+                <span className="flex items-center gap-2.5">
+                  <Avatar name={u.name} size={36} personId={u.id} company={u.account_type === "company"} />
+                  <span>
+                    {u.name}
+                    {u.verified && <BadgeCheck size={15} className="ml-1 inline text-brand" />}
+                  </span>
+                </span>
+              </td>
+              <td className="py-3 pr-3">{typeLabel[u.account_type]}</td>
+              <td className="py-3 pr-3">{fmtDay(u.created_at)}</td>
+              <td className="py-3">
+                <Badge tone={u.blocked ? "red" : "green"}>{u.blocked ? L("Заблокирован", "Бұғатталған") : L("Активен", "Белсенді")}</Badge>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </>
+  );
+}
+
+function UserDetail({ u, onBack, onChanged }: { u: AdminUser; onBack: () => void; onChanged: () => void }) {
+  const { t } = useI18n();
+  const L = useL();
+  const { reload } = useData();
+  const { can } = useStaff();
+  const [busy, setBusy] = useState(false);
+  const set = async (args: { p_blocked?: boolean; p_verified?: boolean }) => {
+    setBusy(true);
+    await supabase.rpc("admin_set_user", { p_id: u.id, p_blocked: args.p_blocked ?? null, p_verified: args.p_verified ?? null });
+    onChanged();
+    reload();
+    setBusy(false);
+  };
+  const typeLabel = { user: L("Пользователь", "Пайдаланушы"), master: L("Мастер", "Шебер"), company: L("Компания", "Компания") };
+  return (
+    <>
+      <button type="button" onClick={onBack} className="mb-3 text-sm font-semibold text-brand-dark">
+        ← {L("К списку", "Тізімге")}
+      </button>
+      <div className="mb-4 flex items-center gap-3">
+        <Avatar name={u.name} size={56} personId={u.id} company={u.account_type === "company"} />
+        <div>
+          <h1 className="text-2xl font-extrabold">{u.name}</h1>
+          <div className="text-[15px] text-muted">
+            {typeLabel[u.account_type]} · {u.phone ? formatPhone(u.phone) : "—"}
           </div>
-          {!u.is_admin && can("block") && (
-            <div className="grid grid-cols-2 gap-2">
-              <Button size="sm" variant={u.blocked ? "outline" : "danger"} disabled={busyId === u.id} onClick={() => set(u.id, { p_blocked: !u.blocked })}>
-                <Ban size={15} /> {u.blocked ? t("adm.unblock") : t("adm.block")}
+        </div>
+        <span className="ml-auto">
+          <Badge tone={u.blocked ? "red" : "green"}>{u.blocked ? L("Заблокирован", "Бұғатталған") : L("Активен", "Белсенді")}</Badge>
+        </span>
+      </div>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Kpi value={fmtDay(u.created_at)} label={L("Регистрация", "Тіркелу")} />
+        <Kpi value={u.services} label={L("Услуги", "Қызметтер")} />
+        <Kpi value={u.orders} label={L("Заказы", "Тапсырыстар")} />
+        <Kpi value={u.reports} label={L("Жалобы", "Шағымдар")} />
+      </div>
+      <div className="space-y-3">
+        <Link href={`/pros/${u.id}`} className="inline-block text-sm font-semibold text-brand-dark underline">
+          {L("Открыть профиль на сайте", "Сайттағы профильді ашу")}
+        </Link>
+        {!u.is_admin && can("block") && (
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="md" variant={u.blocked ? "outline" : "danger"} disabled={busy} onClick={() => set({ p_blocked: !u.blocked })}>
+              <Ban size={15} /> {u.blocked ? t("adm.unblock") : t("adm.block")}
+            </Button>
+            {u.account_type !== "user" && (
+              <Button size="md" variant="outline" disabled={busy} onClick={() => set({ p_verified: !u.verified })}>
+                <BadgeCheck size={15} /> {u.verified ? t("adm.unverify") : t("adm.verify")}
               </Button>
-              {u.account_type !== "user" && (
-                <Button size="sm" variant="outline" disabled={busyId === u.id} onClick={() => set(u.id, { p_verified: !u.verified })}>
-                  <BadgeCheck size={15} /> {u.verified ? t("adm.unverify") : t("adm.verify")}
-                </Button>
-              )}
-            </div>
-          )}
-          {!u.is_admin && can("block") && <SanctionForm userId={u.id} onDone={() => load(q)} />}
-          {can("tariffs") && (u.account_type === "master" || u.account_type === "company") && <GrantPro id={u.id} onDone={reload} />}
-          {u.account_type === "company" && <UserDocs id={u.id} />}
-        </Card>
-      ))}
-    </div>
+            )}
+          </div>
+        )}
+        {!u.is_admin && can("block") && <SanctionForm userId={u.id} onDone={onChanged} />}
+        {can("tariffs") && (u.account_type === "master" || u.account_type === "company") && <GrantPro id={u.id} onDone={reload} />}
+        {u.account_type === "company" && <UserDocs id={u.id} />}
+      </div>
+    </>
   );
 }
 
@@ -714,8 +1068,6 @@ function SettingsTab() {
       )}
 
       <Guarantees />
-      <PlansEditor />
-      <PromoPriceEditor />
     </div>
   );
 }
@@ -885,7 +1237,7 @@ interface ViolationRow {
   revoked_at: string | null;
   appeal_id: number | null;
   appeal_text: string | null;
-  appeal_status: "new" | "accepted" | "rejected" | null;
+  appeal_status: "new" | "in_work" | "accepted" | "rejected" | null;
 }
 
 function ViolationsTab() {
@@ -1081,41 +1433,6 @@ function Passwords() {
 }
 
 /* ---------- Статистика ---------- */
-
-function Stats() {
-  const { t } = useI18n();
-  const [s, setS] = useState<Record<string, number> | null>(null);
-  useEffect(() => {
-    supabase.rpc("admin_stats").then(({ data }) => setS(data as Record<string, number>));
-  }, []);
-  if (!s) return <SkeletonRows />;
-  const rows: [string, number, boolean?][] = [
-    [t("adm.stUsers"), s.users],
-    [t("adm.stUsersWeek"), s.users_week],
-    [t("adm.stMasters"), s.masters],
-    [t("adm.stServices"), s.services],
-    [t("adm.stOrders"), s.orders],
-    [t("adm.stPending"), s.pending, s.pending > 0],
-    [t("adm.stReports"), s.reports, s.reports > 0],
-    [t("adm.stDealsActive"), s.deals_active],
-    [t("adm.stDealsDone"), s.deals_done],
-    [t("adm.stMessages"), s.messages_today],
-    [t("adm.stBlocked"), s.blocked],
-  ];
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {rows.map(([label, value, warn]) => (
-        <Card key={label} className={`p-4 ${warn ? "border-amber-200 bg-amber-50" : ""}`}>
-          <div className="text-3xl font-extrabold">{value}</div>
-          <div className="mt-1 text-sm text-muted">{label}</div>
-        </Card>
-      ))}
-      <p className="col-span-full flex items-center gap-1.5 text-xs text-muted">
-        <BarChart3 size={14} /> {t("adm.stNote")}
-      </p>
-    </div>
-  );
-}
 
 function Empty({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (

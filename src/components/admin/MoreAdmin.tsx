@@ -5,7 +5,7 @@
 // Права проверяет сервер: support, orders, catalog, notify.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Eye, EyeOff, Headphones, Megaphone, Plus, Search, Send, ShoppingBag, Trash2, X } from "lucide-react";
+import { Eye, EyeOff, Folder, Headphones, MoreHorizontal, Pencil, Megaphone, Plus, Send, ShoppingBag, Trash2, X } from "lucide-react";
 import { Button, Card, Segmented, inputCls } from "@/components/ui";
 import { SkeletonRows } from "@/components/Skeletons";
 import { CategoryIcon, ICON_NAMES } from "@/components/CategoryIcon";
@@ -16,6 +16,8 @@ import { cities, findCity } from "@/data/cities";
 import { adminCatalog, applyCatalogOverrides, findSub, type CatalogOverrides } from "@/data/catalog";
 import { useSiteConfig } from "@/lib/siteConfig";
 import { ScrollLock } from "@/components/ScrollLock";
+import { useData } from "@/lib/data";
+import { Badge, BigButton, EmptyNote, H1, Pills, SearchBar, Table, useL } from "@/components/admin/AdminV2";
 
 const dt = (iso: string) => new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -67,7 +69,8 @@ export function SupportAdmin() {
 
   return (
     <div className="space-y-3">
-      <Segmented
+      <H1>{t("adm.tabSupport")}</H1>
+      <Pills
         value={filter}
         onChange={setFilter}
         options={[
@@ -242,11 +245,8 @@ export function OrdersAdmin() {
 
   return (
     <div className="space-y-3">
-      <label className="relative block">
-        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
-        <input className={`${inputCls} pl-11`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("ord.searchPh")} />
-      </label>
-      <Segmented
+      <H1>{t("adm.tabOrders")}</H1>
+      <Pills
         value={status}
         onChange={setStatus}
         options={[
@@ -257,6 +257,7 @@ export function OrdersAdmin() {
           { value: "closed", label: t("ord.closed") },
         ]}
       />
+      <SearchBar value={q} onChange={setQ} placeholder={t("ord.searchPh")} />
       {!list && <SkeletonRows />}
       {list?.length === 0 && <Empty icon={<ShoppingBag size={40} />} text={t("deal.empty")} />}
       {list?.map((o) => {
@@ -339,6 +340,9 @@ export function CatalogAdmin() {
   const [msg, setMsg] = useState("");
   const [dirty, setDirty] = useState(false);
   const [newCat, setNewCat] = useState<{ ru: string; kk: string; icon: string } | null>(null);
+  const [view, setView] = useState<"cats" | "subs" | "services">("cats");
+  const { services } = useData();
+  const L = useL();
 
   // предпросмотр: применяем правки к каталогу на лету (сохраняются только по кнопке);
   // при уходе из раздела возвращаем сохранённый вариант
@@ -391,32 +395,94 @@ export function CatalogAdmin() {
     setMsg("");
   };
 
+  const svcCount = (ids: string[]) => services.filter((x) => ids.includes(x.subId)).length;
   return (
-    <div className="space-y-3">
-      <Card className="space-y-1 p-4">
-        <div className="font-bold">{t("cat.adminTitle")}</div>
-        <p className="text-sm text-muted">{t("cat.adminHint")}</p>
-      </Card>
-      {list.map((c) => {
-        const isOpen = openCat === c.id;
-        return (
-          <Card key={c.id} className={`overflow-hidden ${c.hidden ? "opacity-60" : ""}`}>
-            <button type="button" onClick={() => setOpenCat(isOpen ? null : c.id)} className="flex w-full items-center gap-3 p-4 text-left">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand">
-                <CategoryIcon name={c.icon} size={20} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">{tr(c.name)}</span>
-                <span className="text-xs text-muted">
-                  {c.subs.filter((s) => !s.hidden).length} {t("cat.subsShort")}
-                  {c.hidden && ` · ${t("cat.hidden")}`}
-                  {c.added && ` · ${t("cat.added")}`}
+    <div>
+      <H1>{L("Каталог услуг", "Қызметтер каталогы")}</H1>
+      <Pills
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "cats", label: L("Категории", "Санаттар") },
+          { value: "subs", label: L("Подкатегории", "Кіші санаттар") },
+          { value: "services", label: L("Услуги", "Қызметтер") },
+        ]}
+      />
+      {view === "cats" && (
+        <>
+          <BigButton onClick={() => setNewCat(newCat ? null : { ru: "", kk: "", icon: "wrench" })}>+ {L("Добавить категорию", "Санат қосу")}</BigButton>
+          <p className="mb-2 text-sm text-muted">{t("cat.adminHint")}</p>
+        </>
+      )}
+      {view === "cats" && newCat && (
+        <Card className="mb-3 space-y-3 p-4">
+          <div className="font-bold">{t("cat.addCat")}</div>
+          <input className={inputCls} placeholder={t("cat.nameRu")} value={newCat.ru} onChange={(e) => setNewCat({ ...newCat, ru: e.target.value })} />
+          <input className={inputCls} placeholder={t("cat.nameKk")} value={newCat.kk} onChange={(e) => setNewCat({ ...newCat, kk: e.target.value })} />
+          <div className="flex flex-wrap gap-1.5">
+            {ICON_NAMES.map((ic) => (
+              <button
+                key={ic}
+                type="button"
+                aria-label={ic}
+                onClick={() => setNewCat({ ...newCat, icon: ic })}
+                className={`flex h-10 w-10 items-center justify-center rounded-xl ${newCat.icon === ic ? "bg-brand text-white" : "bg-brand-50 text-brand"}`}
+              >
+                <CategoryIcon name={ic} size={18} />
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" size="md" onClick={() => setNewCat(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              size="md"
+              disabled={newCat.ru.trim().length < 2}
+              onClick={() => {
+                const id = `c${slug()}`;
+                patch((x) => {
+                  x.newCats = [...(x.newCats ?? []), { id, icon: newCat.icon, ru: newCat.ru.trim(), kk: newCat.kk.trim() }];
+                  x.newSubs = [...(x.newSubs ?? []), { id: `${id}-1`, cat: id, ru: newCat.ru.trim(), kk: newCat.kk.trim() }];
+                });
+                setNewCat(null);
+                setOpenCat(id);
+              }}
+            >
+              {t("cat.add")}
+            </Button>
+          </div>
+        </Card>
+      )}
+      {view === "cats" &&
+        list.map((c) => {
+          const isOpen = openCat === c.id;
+          return (
+            <div key={c.id} className={`border-b border-line ${c.hidden ? "opacity-60" : ""}`}>
+              <div className="flex items-center gap-3 py-3.5">
+                <Folder size={22} className="shrink-0 fill-amber-300 text-amber-500" />
+                <span className="min-w-0 flex-1 truncate text-[17px]">
+                  {tr(c.name)}
+                  {c.hidden && <span className="ml-2 text-sm text-muted">· {t("cat.hidden")}</span>}
                 </span>
-              </span>
-              {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            </button>
+                <span className="shrink-0 text-[15px] text-muted">
+                  ({svcCount(c.subs.map((x) => x.id))} {L("услуг", "қызмет")})
+                </span>
+                <button type="button" aria-label={L("Изменить", "Өңдеу")} onClick={() => setOpenCat(isOpen ? null : c.id)} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-gray-100">
+                  <Pencil size={16} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={c.added ? t("cat.remove") : c.hidden ? t("cat.show") : t("cat.hide")}
+                  title={c.added ? t("cat.remove") : c.hidden ? t("cat.show") : t("cat.hide")}
+                  onClick={() => (c.added ? removeAdded("newCats", c.id) : toggle("cats", c.id, !c.hidden))}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-gray-100"
+                >
+                  {c.added ? <Trash2 size={16} /> : c.hidden ? <EyeOff size={16} /> : <MoreHorizontal size={18} />}
+                </button>
+              </div>
             {isOpen && (
-              <div className="space-y-3 border-t border-line p-4">
+              <div className="mb-3 space-y-3 rounded-2xl border border-line p-4">
                 <div className="grid gap-2 sm:grid-cols-2">
                   <input className={inputCls} value={c.name.ru} onChange={(e) => setName("cats", c.id, "ru", e.target.value)} aria-label="RU" />
                   <input className={inputCls} value={c.name.kk} onChange={(e) => setName("cats", c.id, "kk", e.target.value)} aria-label="KK" />
@@ -464,53 +530,48 @@ export function CatalogAdmin() {
                 </Button>
               </div>
             )}
-          </Card>
-        );
-      })}
-      {newCat ? (
-        <Card className="space-y-3 p-4">
-          <div className="font-bold">{t("cat.addCat")}</div>
-          <input className={inputCls} placeholder={t("cat.nameRu")} value={newCat.ru} onChange={(e) => setNewCat({ ...newCat, ru: e.target.value })} />
-          <input className={inputCls} placeholder={t("cat.nameKk")} value={newCat.kk} onChange={(e) => setNewCat({ ...newCat, kk: e.target.value })} />
-          <div className="flex flex-wrap gap-1.5">
-            {ICON_NAMES.map((ic) => (
-              <button
-                key={ic}
-                type="button"
-                aria-label={ic}
-                onClick={() => setNewCat({ ...newCat, icon: ic })}
-                className={`flex h-10 w-10 items-center justify-center rounded-xl ${newCat.icon === ic ? "bg-brand text-white" : "bg-brand-50 text-brand"}`}
-              >
-                <CategoryIcon name={ic} size={18} />
+            </div>
+          );
+        })}
+      {view === "subs" &&
+        list.flatMap((c) =>
+          c.subs.map((x) => (
+            <div key={x.id} className={`flex items-center gap-3 border-b border-line py-3 ${x.hidden || c.hidden ? "opacity-50" : ""}`}>
+              <Folder size={20} className="shrink-0 text-amber-500" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[16px]">{tr(x.name)}</span>
+                <span className="block truncate text-sm text-muted">{tr(c.name)}</span>
+              </span>
+              <span className="shrink-0 text-[15px] text-muted">({svcCount([x.id])} {L("услуг", "қызмет")})</span>
+              <button type="button" aria-label={L("Изменить", "Өңдеу")} onClick={() => { setView("cats"); setOpenCat(c.id); }} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-gray-100">
+                <Pencil size={16} />
               </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" size="md" onClick={() => setNewCat(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              size="md"
-              disabled={newCat.ru.trim().length < 2}
-              onClick={() => {
-                const id = `c${slug()}`;
-                patch((x) => {
-                  x.newCats = [...(x.newCats ?? []), { id, icon: newCat.icon, ru: newCat.ru.trim(), kk: newCat.kk.trim() }];
-                  x.newSubs = [...(x.newSubs ?? []), { id: `${id}-1`, cat: id, ru: newCat.ru.trim(), kk: newCat.kk.trim() }];
-                });
-                setNewCat(null);
-                setOpenCat(id);
-              }}
-            >
-              {t("cat.add")}
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        <Button variant="outline" className="w-full" onClick={() => setNewCat({ ru: "", kk: "", icon: "wrench" })}>
-          <Plus size={16} /> {t("cat.addCat")}
-        </Button>
-      )}
+            </div>
+          )),
+        )}
+      {view === "services" &&
+        (services.length === 0 ? (
+          <EmptyNote>{L("Услуг пока нет", "Әзірге қызмет жоқ")}</EmptyNote>
+        ) : (
+          <Table head={[L("Услуга", "Қызмет"), L("Подкатегория", "Кіші санат"), L("Статус", "Мәртебесі")]}>
+            {services.map((x) => {
+              const f = findSub(x.subId);
+              return (
+                <tr key={x.id}>
+                  <td className="py-3 pr-3">
+                    <a href={`/services/${x.id}`} className="hover:text-brand">{tr(x.title)}</a>
+                  </td>
+                  <td className="py-3 pr-3 text-sm text-muted">{f ? tr(f.sub.name) : x.subId}</td>
+                  <td className="py-3">
+                    <Badge tone={x.status === "approved" ? "green" : x.status === "pending" ? "amber" : "red"}>
+                      {x.status === "approved" ? L("Опубликована", "Жарияланған") : x.status === "pending" ? L("На проверке", "Тексерісте") : L("Отклонена", "Қабылданбады")}
+                    </Badge>
+                  </td>
+                </tr>
+              );
+            })}
+          </Table>
+        ))}
       <div className="sticky bottom-20 z-10 grid grid-cols-2 gap-2 rounded-2xl bg-white/90 p-2 shadow-lg backdrop-blur sm:bottom-4">
         <Button variant="outline" size="md" disabled={!dirty || busy} onClick={reset}>
           {t("cat.undo")}
@@ -533,7 +594,8 @@ export function BroadcastAdmin() {
   const [view, setView] = useState<"send" | "texts">("send");
   return (
     <div className="space-y-3">
-      <Segmented
+      <H1>{t("adm.tabBroadcast")}</H1>
+      <Pills
         value={view}
         onChange={setView}
         options={[
