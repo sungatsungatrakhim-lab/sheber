@@ -55,7 +55,7 @@ export interface SiteConfig {
 }
 
 export const DEFAULT_CONFIG: SiteConfig = {
-  brand: { name_ru: "Шебер", name_kk: "Шебер", logo_url: "", color: "#1a8a3a" },
+  brand: { name_ru: "Istap", name_kk: "Istap", logo_url: "", color: "#1a8a3a" },
   home: {
     title_ru: "",
     title_kk: "",

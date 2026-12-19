@@ -17,7 +17,7 @@ export default function WelcomePage() {
     <OnbLayout back={false}>
       <div className="mt-6 flex flex-col items-center text-center">
         <LogoMark size={120} className="text-brand" />
-        <h1 className="mt-2 text-5xl font-extrabold tracking-tight text-brand-dark">Шебер</h1>
+        <h1 className="mt-2 text-5xl font-extrabold tracking-tight text-brand-dark">Istap</h1>
         <p className="mt-3 max-w-xs text-lg text-ink">{t("app.tagline")}</p>
       </div>
 

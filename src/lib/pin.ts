@@ -117,8 +117,8 @@ export async function bioEnable(userId: string, name: string): Promise<boolean> 
     const cred = (await navigator.credentials.create({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
-        rp: { name: "Шебер", id: location.hostname },
-        user: { id: new TextEncoder().encode(userId), name: name || "Шебер", displayName: name || "Шебер" },
+        rp: { name: "Istap", id: location.hostname },
+        user: { id: new TextEncoder().encode(userId), name: name || "Istap", displayName: name || "Istap" },
         pubKeyCredParams: [
           { type: "public-key", alg: -7 },
           { type: "public-key", alg: -257 },

@@ -101,7 +101,7 @@ export function ChatView({ id }: { id: string }) {
 
   // Если я удалял чат у себя — старую переписку не показываю
   const shown = messages!.filter((m) => !chat.hiddenAt || new Date(m.created_at).getTime() > chat.hiddenAt);
-  // Чат поддержки: пользователь видит «Поддержка Шебер», администратор — имя пользователя
+  // Чат поддержки: пользователь видит «Поддержка Istap», администратор — имя пользователя
   const isSupport = chat.kind === "support";
   const supportForUser = isSupport && !profile.isAdmin;
   const realPerson = findPerson(chat.otherId) ?? { id: chat.otherId, name: "—", type: "user" as const };

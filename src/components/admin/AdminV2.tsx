@@ -16,6 +16,7 @@ import { useStore } from "@/lib/store";
 import { useNotifications } from "@/lib/notifications";
 import { supabase } from "@/lib/supabase";
 import { ScrollLock } from "@/components/ScrollLock";
+import { useSiteConfig } from "@/lib/siteConfig";
 import type { Perm, StaffRole } from "@/lib/staff";
 
 /* ---------- Подписи на двух языках ---------- */
@@ -96,6 +97,8 @@ export function AdminShell({
   const { profile } = useStore();
   const { unread } = useNotifications();
   const [drawer, setDrawer] = useState(false);
+  const { brand } = useSiteConfig();
+  const brandName = (lang === "kk" ? brand.name_kk : brand.name_ru) || "Istap";
   const [roleOpen, setRoleOpen] = useState(false);
 
   const nav = (
@@ -128,7 +131,7 @@ export function AdminShell({
 
   const logo = (
     <Link href="/" className="flex items-center gap-1.5 px-3 text-xl font-extrabold text-brand">
-      <Home size={20} strokeWidth={2.5} /> Шебер
+      <Home size={20} strokeWidth={2.5} /> {brandName}
     </Link>
   );
 
@@ -164,7 +167,7 @@ export function AdminShell({
             <button type="button" aria-label={L("Меню", "Мәзір")} onClick={() => setDrawer(true)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-line lg:hidden">
               <Menu size={20} />
             </button>
-            <span className="text-lg font-extrabold text-brand lg:hidden">Шебер</span>
+            <span className="text-lg font-extrabold text-brand lg:hidden">{brandName}</span>
             <div className="ml-auto flex items-center gap-2.5">
               <div className="relative">
                 <button

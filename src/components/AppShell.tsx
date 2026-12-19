@@ -40,7 +40,7 @@ export function AppShell({ children, header = true }: { children: ReactNode; hea
       {header && (
         <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
-            <Link href="/" aria-label="Шебер">
+            <Link href="/" aria-label="Istap">
               <Logo />
             </Link>
 

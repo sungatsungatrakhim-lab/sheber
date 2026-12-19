@@ -1,6 +1,6 @@
 "use client";
 
-// Логотип «Шебер»: домик с гаечным ключом и молотком (как в утверждённом дизайне).
+// Логотип «Istap»: домик с гаечным ключом и молотком (как в утверждённом дизайне).
 // Название и картинку логотипа можно заменить в админке (Конструктор → Бренд).
 import { useSiteConfig } from "@/lib/siteConfig";
 import { useI18n } from "@/lib/i18n";
@@ -19,7 +19,7 @@ export function LogoMark({ size = 32, className = "" }: { size?: number; classNa
 export function Logo({ className = "" }: { className?: string }) {
   const { brand } = useSiteConfig();
   const { lang } = useI18n();
-  const name = (lang === "kk" ? brand.name_kk : brand.name_ru) || "Шебер";
+  const name = (lang === "kk" ? brand.name_kk : brand.name_ru) || "Istap";
   return (
     <span className={`inline-flex items-center gap-2 text-brand ${className}`}>
       {brand.logo_url ? (
