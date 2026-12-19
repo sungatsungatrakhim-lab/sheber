@@ -104,9 +104,9 @@ export default function AdminPage() {
       <BackHeader title={t("adm.title")} fallback="/profile" />
       <Page className="max-w-3xl space-y-4 pt-4">
         {isOwner && (
-          <div className="flex items-center gap-2">
-            <span className="shrink-0 text-sm font-semibold text-muted">{t("staff.previewAs")}</span>
-            <div className="min-w-0 flex-1">
+          <div className="space-y-1.5">
+            <span className="block text-sm font-semibold text-muted">{t("staff.previewAs")}</span>
+            <div>
               <Segmented
                 value={preview}
                 onChange={setPreview}
