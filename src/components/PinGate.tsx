@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, ScanFace } from "lucide-react";
+import { Fingerprint, Lock, ScanFace, ShieldCheck } from "lucide-react";
+import { ScrollLock } from "./ScrollLock";
 import { LogoMark } from "./Logo";
 import { PinPad } from "./PinPad";
 import { AppShell, Page } from "./AppShell";
@@ -16,6 +17,46 @@ import { bioEnabled, bioUnlock, isUnlocked, markUnlocked, pinStatus, verifyPin, 
 import { SkeletonProfile } from "@/components/Skeletons";
 
 type State = "checking" | "open" | "locked";
+
+// Предложение защитить профиль: один раз после входа, если PIN ещё не включён
+const offerKey = (uid: string) => `istap.pinOffer.${uid}`;
+
+function PinOffer({ uid, onClose }: { uid: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const done = (go: boolean) => {
+    try {
+      localStorage.setItem(offerKey(uid), "1");
+    } catch {}
+    onClose();
+    if (go) router.push("/profile/security?setup=1");
+  };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="pin-offer-title">
+      <ScrollLock />
+      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand">
+          <ShieldCheck size={28} />
+        </span>
+        <h2 id="pin-offer-title" className="mt-3 text-lg font-extrabold">
+          {t("pin.offerTitle")}
+        </h2>
+        <p className="mt-1 text-sm text-muted">{t("pin.offerText")}</p>
+        <div className="mt-4 flex items-center justify-center gap-4 text-brand">
+          <Lock size={22} />
+          <ScanFace size={22} />
+          <Fingerprint size={22} />
+        </div>
+        <button type="button" onClick={() => done(true)} className="mt-5 h-12 w-full rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark">
+          {t("pin.offerYes")}
+        </button>
+        <button type="button" onClick={() => done(false)} className="mt-2 h-11 w-full rounded-2xl font-semibold text-muted hover:bg-gray-50">
+          {t("pin.offerLater")}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function PinGate({ children }: { children: ReactNode }) {
   const { t, lang } = useI18n();
@@ -29,6 +70,7 @@ export function PinGate({ children }: { children: ReactNode }) {
   const [lockedUntil, setLockedUntil] = useState<string | null>(null);
   const [bio, setBio] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [offer, setOffer] = useState(false);
 
   // часы для снятия паузы после неудачных попыток
   useEffect(() => {
@@ -55,6 +97,12 @@ export function PinGate({ children }: { children: ReactNode }) {
       // нет ответа от сервера — не запираем человека в его же профиле
       if (!s || !s.enabled || s.fresh_login) {
         if (s?.enabled) markUnlocked(uid);
+        // PIN не включён — один раз предложим защитить профиль
+        let seen = false;
+        try {
+          seen = !!localStorage.getItem(offerKey(uid));
+        } catch {}
+        if (s && !s.enabled && !seen && !window.location.pathname.startsWith("/profile/security")) setOffer(true);
         setState("open");
         return;
       }
@@ -105,7 +153,13 @@ export function PinGate({ children }: { children: ReactNode }) {
     router.push("/login?next=/profile/security");
   };
 
-  if (state === "open") return <>{children}</>;
+  if (state === "open")
+    return (
+      <>
+        {children}
+        {offer && <PinOffer uid={uid} onClose={() => setOffer(false)} />}
+      </>
+    );
   if (state === "checking")
     return (
       <AppShell>

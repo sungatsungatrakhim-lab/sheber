@@ -39,9 +39,13 @@ export function PinSettings() {
   const [bioOk, setBioOk] = useState(false);
   const [bioOn, setBioOn] = useState(false);
 
+  const [setup, setSetup] = useState(false);
   const load = () => pinStatus().then(setSt);
   useEffect(() => {
     load();
+    // пришли из предложения «Защитите профиль» — сразу открываем создание PIN
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get("setup") === "1") setSetup(true);
     bioAvailable().then(setBioOk);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (uid) setBioOn(bioEnabled(uid));
@@ -112,9 +116,18 @@ export function PinSettings() {
     }
     markUnlocked(uid);
     setMode("idle");
-    setMsg({ ok: true, text: t("pin.saved") });
+    setMsg({ ok: true, text: bioOk && !bioOn ? `${t("pin.saved")} ${t("pin.nowBio")}` : t("pin.saved") });
     load();
   };
+
+  useEffect(() => {
+    if (setup && st && !st.enabled && mode === "idle") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMode("create");
+      setStep("new");
+      setSetup(false);
+    }
+  }, [setup, st, mode]);
 
   const toggleBio = async (on: boolean) => {
     setMsg(null);
