@@ -142,6 +142,40 @@ export function PlansEditor() {
 }
 
 /* ——— Выдача PRO (Админка → Пользователи) ——— */
+// Цена разового продвижения для мастеров без PRO (срок — тот же, что у продвижений PRO)
+export function PromoPriceEditor() {
+  const { t } = useI18n();
+  const [price, setPrice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    supabase.rpc("promo_offer").then(({ data }) => setPrice(String((data as { price?: number } | null)?.price ?? 1000)));
+  }, []);
+  const save = async () => {
+    setBusy(true);
+    setMsg("");
+    const { error } = await supabase.rpc("admin_set_promo_price", { p_price: Number(price.replace(/\D/g, "")) || 0 });
+    setBusy(false);
+    setMsg(error ? t("deal.errGeneric") : t("adm.saved"));
+  };
+  return (
+    <Card className="space-y-3 p-4">
+      <div>
+        <div className="font-bold">{t("promo.adminTitle")}</div>
+        <div className="text-xs text-muted">{t("promo.adminHint")}</div>
+      </div>
+      <label className="block text-sm font-semibold">
+        {t("promo.adminPrice")}
+        <input className={`${inputCls} mt-1`} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, "").slice(0, 7))} />
+      </label>
+      <Button className="w-full" disabled={busy || price === ""} onClick={save}>
+        {t("common.save")}
+      </Button>
+      {msg && <p className="text-sm font-semibold text-brand-dark">{msg}</p>}
+    </Card>
+  );
+}
+
 export function GrantPro({ id, onDone }: { id: string; onDone: () => void }) {
   const { t, lang } = useI18n();
   const [months, setMonths] = useState(1);

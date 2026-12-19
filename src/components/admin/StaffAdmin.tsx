@@ -30,7 +30,7 @@ const ACTION_KEY: Record<string, DictKey> = {
   plan: "audit.plan", guarantee: "audit.guarantee", settings: "audit.settings", city_settings: "audit.citySettings",
   city_settings_reset: "audit.citySettingsReset", config: "audit.config", config_revert: "audit.configRevert",
   help_insert: "audit.helpInsert", help_update: "audit.helpUpdate", help_delete: "audit.helpDelete",
-  staff_set: "audit.staffSet", staff_remove: "audit.staffRemove", staff_suspend: "audit.staffSuspend", staff_resume: "audit.staffResume",
+  promo_price: "audit.promoPrice", staff_set: "audit.staffSet", staff_remove: "audit.staffRemove", staff_suspend: "audit.staffSuspend", staff_resume: "audit.staffResume",
 };
 export function actionLabel(t: (k: DictKey) => string, a: string) {
   return ACTION_KEY[a] ? t(ACTION_KEY[a]) : a;

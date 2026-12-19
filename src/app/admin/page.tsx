@@ -23,9 +23,9 @@ import { LADDER, VIOLATION_KINDS, type ViolationKind } from "@/lib/violations";
 import { HelpAdmin } from "@/components/admin/HelpAdmin";
 import { PromoAdmin } from "@/components/admin/PromoAdmin";
 import { ConstructorAdmin } from "@/components/admin/ConstructorAdmin";
-import { PlansEditor, GrantPro, OffersModeration } from "@/components/admin/ProAdmin";
+import { PlansEditor, PromoPriceEditor, GrantPro, OffersModeration } from "@/components/admin/ProAdmin";
 import { SkeletonRows } from "@/components/Skeletons";
-import { useStaff, type Perm } from "@/lib/staff";
+import { ROLE_PRESETS, useStaff, type Perm, type StaffRole } from "@/lib/staff";
 import { AnalyticsAdmin, AuditLog, FinanceAdmin, RoleBanner, StaffHome, TeamAdmin } from "@/components/admin/StaffAdmin";
 
 type Tab = "home" | "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "promo" | "cms" | "settings" | "stats" | "finance" | "team" | "audit";
@@ -39,8 +39,10 @@ const TAB_PERM: Record<Exclude<Tab, "home">, Perm> = {
 export default function AdminPage() {
   const { t } = useI18n();
   const { profile, ready } = useStore();
-  const { staff, can } = useStaff();
+  const { staff, can: canReal } = useStaff();
   const [tab, setTab] = useState<Tab>("home");
+  // Владелец может посмотреть панель так, как её видит модератор или администратор
+  const [preview, setPreview] = useState<StaffRole>("owner");
   useEffect(() => {
     // открыть нужную вкладку по ссылке из уведомления (/admin?tab=passwords)
     const q = new URLSearchParams(window.location.search).get("tab") as Tab | null;
@@ -74,6 +76,10 @@ export default function AdminPage() {
       </AppShell>
     );
 
+  const isOwner = staff.role === "owner";
+  const viewRole: StaffRole = isOwner ? preview : (staff.role ?? "moderator");
+  const can = (p: Perm) => (isOwner && preview !== "owner" ? ROLE_PRESETS[preview].includes(p) : canReal(p));
+
   const all: { value: Tab; label: string; count?: number }[] = [
     { value: "home", label: t("adm.tabHome") },
     { value: "moderation", label: t("adm.tabModeration"), count: pending },
@@ -97,7 +103,28 @@ export default function AdminPage() {
     <AppShell header={false}>
       <BackHeader title={t("adm.title")} fallback="/profile" />
       <Page className="max-w-3xl space-y-4 pt-4">
-        {staff.role && <RoleBanner role={staff.role} />}
+        {isOwner && (
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 text-sm font-semibold text-muted">{t("staff.previewAs")}</span>
+            <div className="min-w-0 flex-1">
+              <Segmented
+                value={preview}
+                onChange={setPreview}
+                options={[
+                  { value: "owner", label: t("staff.owner") },
+                  { value: "admin", label: t("staff.admin") },
+                  { value: "moderator", label: t("staff.moderator") },
+                ]}
+              />
+            </div>
+          </div>
+        )}
+        {staff.role && <RoleBanner role={viewRole} />}
+        {isOwner && preview !== "owner" && (
+          <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+            {t("staff.previewNote").replace("{role}", preview === "admin" ? t("staff.admin").toLowerCase() : t("staff.moderator").toLowerCase())}
+          </p>
+        )}
         <Segmented value={current} onChange={setTab} options={tabs} />
         {current === "home" && <StaffHome go={(x) => setTab(x as Tab)} />}
         {current === "moderation" && <Moderation />}
@@ -633,6 +660,7 @@ function SettingsTab() {
 
       <Guarantees />
       <PlansEditor />
+      <PromoPriceEditor />
     </div>
   );
 }

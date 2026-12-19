@@ -1,15 +1,60 @@
 "use client";
 
-// Инструменты PRO под услугой в «Мои услуги»: продвижение в ТОП и спецпредложение в ленте.
-import { useState } from "react";
+// Инструменты под услугой в «Мои услуги»: продвижение в ТОП и спецпредложение (PRO),
+// для мастеров без PRO — разовое платное продвижение.
+import { useEffect, useState } from "react";
 import { BadgePercent, Rocket } from "lucide-react";
 import { Button, inputCls } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
+import { formatTenge } from "@/lib/settings";
 import type { MyPro } from "@/lib/pro";
 import { useSiteConfig } from "@/lib/siteConfig";
 import type { Service } from "@/data/mock";
+
+// Разовое продвижение за деньги для мастеров без PRO (цена и срок — из админки «Тарифы»)
+function PaidPromotion({ service }: { service: Service }) {
+  const { t, lang } = useI18n();
+  const [offer, setOffer] = useState<{ price: number; days: number; enabled: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [now] = useState(() => Date.now());
+  useEffect(() => {
+    supabase.rpc("promo_offer").then(({ data }) => setOffer((data as { price: number; days: number; enabled: boolean }) ?? null));
+  }, []);
+  if (!offer?.enabled) return null;
+  const boosted = service.boostedUntil && service.boostedUntil > now;
+  const date = (ms: number) => new Date(ms).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", { day: "numeric", month: "long" });
+  const buy = async () => {
+    setBusy(true);
+    setMsg("");
+    const { data, error } = await supabase.rpc("buy_promotion", { p_id: service.id });
+    setBusy(false);
+    if (error) return setMsg(t("pro.promoErr"));
+    const r = data as { status: string; price: number; days: number };
+    if (r.status === "payment_required") setMsg(t("promo.payRequired").replace("{price}", formatTenge(r.price)).replace("{days}", String(r.days)));
+  };
+  return (
+    <div className="mt-2 space-y-2 border-t border-line pt-2">
+      {boosted ? (
+        <span className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-50 text-sm font-semibold text-amber-800">
+          <Rocket size={16} /> {t("pro.promoted").replace("{date}", date(service.boostedUntil!))}
+        </span>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={buy}
+          className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-amber-400 text-sm font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+        >
+          <Rocket size={16} /> {t("promo.buy").replace("{days}", String(offer.days)).replace("{price}", formatTenge(offer.price))}
+        </button>
+      )}
+      {msg && <p className="text-sm font-semibold text-amber-900">{msg}</p>}
+    </div>
+  );
+}
 
 export function ProTools({ service, my, onChange }: { service: Service; my: MyPro; onChange: () => void }) {
   const { t, lang } = useI18n();
@@ -24,7 +69,8 @@ export function ProTools({ service, my, onChange }: { service: Service; my: MyPr
   const plan = my.plan;
   const canPromote = feature("promotions") && plan && plan.promos_per_month > 0;
   const canOffer = feature("special_offers") && plan && plan.offers_per_month > 0;
-  if (!my.pro || !plan || (!canPromote && !canOffer)) return null;
+  if (!my.pro) return <PaidPromotion service={service} />;
+  if (!plan || (!canPromote && !canOffer)) return null;
 
   const promosLeft = Math.max(0, plan.promos_per_month - my.promos_used);
   const offersLeft = Math.max(0, plan.offers_per_month - my.offers_used);
