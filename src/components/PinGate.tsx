@@ -6,14 +6,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fingerprint, Lock, ScanFace, ShieldCheck } from "lucide-react";
+import { Check, Fingerprint, Lock, ScanFace, ShieldCheck } from "lucide-react";
 import { ScrollLock } from "./ScrollLock";
 import { LogoMark } from "./Logo";
 import { PinPad } from "./PinPad";
 import { AppShell, Page } from "./AppShell";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
-import { bioEnabled, bioUnlock, isUnlocked, markUnlocked, pinStatus, verifyPin, watchVisibility } from "@/lib/pin";
+import { bioAvailable, bioEnable, bioEnabled, bioUnlock, isUnlocked, markUnlocked, pinStatus, setPin, verifyPin, watchVisibility } from "@/lib/pin";
 import { SkeletonProfile } from "@/components/Skeletons";
 
 type State = "checking" | "open" | "locked";
@@ -23,36 +23,140 @@ const offerKey = (uid: string) => `istap.pinOffer.${uid}`;
 
 function PinOffer({ uid, onClose }: { uid: string; onClose: () => void }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const done = (go: boolean) => {
+  const { profile } = useStore();
+  // шаги прямо в окне: предложение → придумать PIN → повторить → Face ID → готово
+  const [step, setStep] = useState<"intro" | "new" | "repeat" | "bio" | "done">("intro");
+  const [value, setValue] = useState("");
+  const [first, setFirst] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [bioOk, setBioOk] = useState(false);
+  useEffect(() => {
+    bioAvailable().then(setBioOk);
+  }, []);
+  const remember = () => {
     try {
       localStorage.setItem(offerKey(uid), "1");
     } catch {}
-    onClose();
-    if (go) router.push("/profile/security?setup=1");
   };
+  const close = () => {
+    remember();
+    onClose();
+  };
+  const onDone = async (v: string) => {
+    setMsg("");
+    if (step === "new") {
+      setFirst(v);
+      setValue("");
+      setStep("repeat");
+      return;
+    }
+    if (v !== first) {
+      setValue("");
+      setFirst("");
+      setStep("new");
+      return setMsg(t("pin.mismatch"));
+    }
+    setBusy(true);
+    const r = await setPin(v);
+    setBusy(false);
+    setValue("");
+    if (!r.ok) {
+      setFirst("");
+      setStep("new");
+      return setMsg(r.error === "weak" ? t("pin.weak") : t("auth.errNetwork"));
+    }
+    markUnlocked(uid);
+    remember();
+    setStep(bioOk ? "bio" : "done");
+  };
+  const enableBio = async () => {
+    setMsg("");
+    setBusy(true);
+    const ok = await bioEnable(uid, profile.name);
+    setBusy(false);
+    if (ok) setStep("done");
+    else setMsg(t("pin.bioFail"));
+  };
+
+  const icon = (el: ReactNode) => <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand">{el}</span>;
+  const primary = "mt-5 h-12 w-full rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark disabled:opacity-60";
+  const ghost = "mt-2 h-11 w-full rounded-2xl font-semibold text-muted hover:bg-gray-50";
+
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="pin-offer-title">
       <ScrollLock />
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center">
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand">
-          <ShieldCheck size={28} />
-        </span>
-        <h2 id="pin-offer-title" className="mt-3 text-lg font-extrabold">
-          {t("pin.offerTitle")}
-        </h2>
-        <p className="mt-1 text-sm text-muted">{t("pin.offerText")}</p>
-        <div className="mt-4 flex items-center justify-center gap-4 text-brand">
-          <Lock size={22} />
-          <ScanFace size={22} />
-          <Fingerprint size={22} />
-        </div>
-        <button type="button" onClick={() => done(true)} className="mt-5 h-12 w-full rounded-2xl bg-brand font-bold text-white hover:bg-brand-dark">
-          {t("pin.offerYes")}
-        </button>
-        <button type="button" onClick={() => done(false)} className="mt-2 h-11 w-full rounded-2xl font-semibold text-muted hover:bg-gray-50">
-          {t("pin.offerLater")}
-        </button>
+      <div className="max-h-[95dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 text-center">
+        {step === "intro" && (
+          <>
+            {icon(<ShieldCheck size={28} />)}
+            <h2 id="pin-offer-title" className="mt-3 text-lg font-extrabold">
+              {t("pin.offerTitle")}
+            </h2>
+            <p className="mt-1 text-sm text-muted">{t("pin.offerText")}</p>
+            <div className="mt-4 flex items-center justify-center gap-4 text-brand">
+              <Lock size={22} />
+              <ScanFace size={22} />
+              <Fingerprint size={22} />
+            </div>
+            <button type="button" onClick={() => setStep("new")} className={primary}>
+              {t("pin.offerYes")}
+            </button>
+            <button type="button" onClick={close} className={ghost}>
+              {t("pin.offerLater")}
+            </button>
+          </>
+        )}
+        {(step === "new" || step === "repeat") && (
+          <>
+            {icon(<Lock size={26} />)}
+            <h2 id="pin-offer-title" className="mt-3 text-lg font-extrabold">
+              {step === "new" ? t("pin.stepNew") : t("pin.stepRepeat")}
+            </h2>
+            <p className="mb-4 mt-1 text-sm text-muted">{t("pin.offerPinSub")}</p>
+            {msg && (
+              <p role="alert" className="mb-3 rounded-xl bg-red-50 p-2 text-sm text-danger">
+                {msg}
+              </p>
+            )}
+            <PinPad value={value} onChange={setValue} onDone={onDone} disabled={busy} />
+            <button type="button" onClick={close} className={ghost}>
+              {t("common.cancel")}
+            </button>
+          </>
+        )}
+        {step === "bio" && (
+          <>
+            {icon(<ScanFace size={28} />)}
+            <h2 id="pin-offer-title" className="mt-3 text-lg font-extrabold">
+              {t("pin.offerBioTitle")}
+            </h2>
+            <p className="mt-1 text-sm text-muted">{t("pin.offerBioText")}</p>
+            {msg && (
+              <p role="alert" className="mt-3 rounded-xl bg-red-50 p-2 text-sm text-danger">
+                {msg}
+              </p>
+            )}
+            <button type="button" disabled={busy} onClick={enableBio} className={primary}>
+              {t("pin.offerBioYes")}
+            </button>
+            <button type="button" onClick={() => setStep("done")} className={ghost}>
+              {t("pin.offerBioNo")}
+            </button>
+          </>
+        )}
+        {step === "done" && (
+          <>
+            {icon(<Check size={28} />)}
+            <h2 id="pin-offer-title" className="mt-3 text-lg font-extrabold">
+              {t("pin.offerDone")}
+            </h2>
+            <p className="mt-1 text-sm text-muted">{t("pin.offerDoneText")}</p>
+            <button type="button" onClick={onClose} className={primary}>
+              {t("pin.offerOk")}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
