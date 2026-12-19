@@ -420,12 +420,69 @@ export const categories: Category[] = [
   },
 ];
 
-export const allSubcategories = categories.flatMap((c) => c.subs.map((sub) => ({ ...sub, categoryId: c.id })));
+// Базовый каталог из кода. Владелец меняет его в админке («Каталог»): переименовать, скрыть, добавить.
+// Изменения хранятся в site_config.catalog и накладываются поверх базового при загрузке сайта.
+const BASE: Category[] = categories.map((c) => ({ ...c, subs: [...c.subs] }));
 
-export const findCategory = (id: string) => categories.find((c) => c.id === id);
+export interface CatalogOverrides {
+  cats?: Record<string, { ru?: string; kk?: string; hidden?: boolean }>;
+  subs?: Record<string, { ru?: string; kk?: string; hidden?: boolean }>;
+  newCats?: { id: string; icon: string; ru: string; kk: string }[];
+  newSubs?: { id: string; cat: string; ru: string; kk: string }[];
+}
+
+// Полный каталог вместе со скрытыми — чтобы старые услуги и заказы в скрытых разделах показывались правильно
+let full: Category[] = BASE;
+export const allSubcategories: (Subcategory & { categoryId: string })[] = [];
+const hiddenCats = new Set<string>();
+const hiddenSubs = new Set<string>();
+
+function rebuild(o: CatalogOverrides) {
+  const name = (base: Text, x?: { ru?: string; kk?: string }): Text => ({ ru: x?.ru?.trim() || base.ru, kk: x?.kk?.trim() || base.kk });
+  const added: Category[] = (o.newCats ?? []).map((c) => ({ id: c.id, icon: c.icon || "grid", name: { ru: c.ru, kk: c.kk || c.ru }, subs: [] }));
+  full = [...BASE, ...added].map((c) => ({
+    ...c,
+    name: name(c.name, o.cats?.[c.id]),
+    subs: [
+      ...c.subs,
+      ...(o.newSubs ?? []).filter((x) => x.cat === c.id).map((x) => ({ id: x.id, name: { ru: x.ru, kk: x.kk || x.ru } })),
+    ].map((sub) => ({ ...sub, name: name(sub.name, o.subs?.[sub.id]) })),
+  }));
+  hiddenCats.clear();
+  hiddenSubs.clear();
+  for (const [id, v] of Object.entries(o.cats ?? {})) if (v.hidden) hiddenCats.add(id);
+  for (const [id, v] of Object.entries(o.subs ?? {})) if (v.hidden) hiddenSubs.add(id);
+  // видимый каталог (для выбора, фильтров и витрины) — меняем массивы на месте, чтобы все импорты увидели новое
+  const visible = full
+    .filter((c) => !hiddenCats.has(c.id))
+    .map((c) => ({ ...c, subs: c.subs.filter((x) => !hiddenSubs.has(x.id)) }))
+    .filter((c) => c.subs.length > 0);
+  categories.splice(0, categories.length, ...visible);
+  allSubcategories.splice(0, allSubcategories.length, ...visible.flatMap((c) => c.subs.map((sub) => ({ ...sub, categoryId: c.id }))));
+}
+rebuild({});
+
+let version = 0;
+export const catalogVersion = () => version;
+export function applyCatalogOverrides(o: CatalogOverrides | null | undefined) {
+  rebuild(o ?? {});
+  version++;
+}
+
+// Для админки: весь каталог с пометками «скрыто» и «добавлено»
+export function adminCatalog() {
+  return full.map((c) => ({
+    ...c,
+    hidden: hiddenCats.has(c.id),
+    added: !BASE.some((b) => b.id === c.id),
+    subs: c.subs.map((x) => ({ ...x, hidden: hiddenSubs.has(x.id), added: !BASE.some((b) => b.subs.some((y) => y.id === x.id)) })),
+  }));
+}
+
+export const findCategory = (id: string) => full.find((c) => c.id === id);
 
 export const findSub = (id: string) => {
-  for (const c of categories) {
+  for (const c of full) {
     const sub = c.subs.find((x) => x.id === id);
     if (sub) return { category: c, sub };
   }

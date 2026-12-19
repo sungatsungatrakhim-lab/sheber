@@ -30,7 +30,7 @@ const ACTION_KEY: Record<string, DictKey> = {
   plan: "audit.plan", guarantee: "audit.guarantee", settings: "audit.settings", city_settings: "audit.citySettings",
   city_settings_reset: "audit.citySettingsReset", config: "audit.config", config_revert: "audit.configRevert",
   help_insert: "audit.helpInsert", help_update: "audit.helpUpdate", help_delete: "audit.helpDelete",
-  promo_price: "audit.promoPrice", staff_set: "audit.staffSet", staff_remove: "audit.staffRemove", staff_suspend: "audit.staffSuspend", staff_resume: "audit.staffResume",
+  promo_price: "audit.promoPrice", support_reply: "audit.supportReply", support_status: "audit.supportStatus", order_close: "audit.orderClose", order_delete: "audit.orderDelete", broadcast: "audit.broadcast", staff_set: "audit.staffSet", staff_remove: "audit.staffRemove", staff_suspend: "audit.staffSuspend", staff_resume: "audit.staffResume",
 };
 export function actionLabel(t: (k: DictKey) => string, a: string) {
   return ACTION_KEY[a] ? t(ACTION_KEY[a]) : a;
@@ -310,6 +310,7 @@ const PERM_KEY: Record<Perm, DictKey> = {
   violations: "perm.violations", passwords: "perm.passwords", help: "perm.help", promo: "perm.promo",
   tariffs: "perm.tariffs", constructor: "perm.constructor", stats: "perm.stats", finance: "perm.finance",
   audit: "perm.audit", team: "perm.team",
+  support: "perm.support", orders: "perm.orders", catalog: "perm.catalog", notify: "perm.notify",
 };
 
 function errText(t: (k: DictKey) => string, m?: string) {

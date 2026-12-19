@@ -918,6 +918,7 @@ export function NotificationSettingsPage() {
     ["responses", "n.newResponse"],
     ["deals", "n.orderStatus"],
     ...(pro ? ([["reviews", "n.reviews"]] as [string, DictKey][]) : []),
+    ["news", "n.promo"],
   ];
   return (
     <Shell title={t("prof.notifications")} fallback="/profile/settings">
@@ -1118,7 +1119,10 @@ export function NotificationsFeedPage() {
               params.sanction = (hasKey(vs) ? t(vs) : params.sanction) + (params.until ? ` (${t("vio.until").replace("{date}", String(params.until))})` : "");
             }
             if (n.kind === "appeal_result") params.result = t(params.accepted ? "ap.accepted" : "ap.rejected");
-            const text = fillTemplate(hasKey(key) ? t(key) : t("n.unknown"), params as typeof n.params);
+            const text =
+              n.kind === "broadcast"
+                ? String(params[lang] || params.ru || "")
+                : fillTemplate(hasKey(key) ? t(key) : t("n.unknown"), params as typeof n.params);
             return (
               <div key={n.id} className={n.readAt ? "" : "bg-brand-50/60"}>
                 <ListRow icon={<Icon size={20} />} title={text} sub={when(n.createdAt)} href={n.link ?? undefined} />

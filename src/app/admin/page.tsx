@@ -26,13 +26,17 @@ import { ConstructorAdmin } from "@/components/admin/ConstructorAdmin";
 import { PlansEditor, PromoPriceEditor, GrantPro, OffersModeration } from "@/components/admin/ProAdmin";
 import { SkeletonRows } from "@/components/Skeletons";
 import { ROLE_PRESETS, useStaff, type Perm, type StaffRole } from "@/lib/staff";
+import { BroadcastAdmin, CatalogAdmin, OrdersAdmin, SupportAdmin } from "@/components/admin/MoreAdmin";
 import { AnalyticsAdmin, AuditLog, FinanceAdmin, RoleBanner, StaffHome, TeamAdmin } from "@/components/admin/StaffAdmin";
 
-type Tab = "home" | "moderation" | "reports" | "users" | "violations" | "passwords" | "help" | "promo" | "cms" | "settings" | "stats" | "finance" | "team" | "audit";
+type Tab =
+  | "home" | "moderation" | "reports" | "support" | "users" | "orders" | "violations" | "passwords" | "help" | "promo"
+  | "catalog" | "broadcast" | "cms" | "settings" | "stats" | "finance" | "team" | "audit";
 
 // Вкладка → право, без которого её не видно (сервер всё равно проверяет права сам)
 const TAB_PERM: Record<Exclude<Tab, "home">, Perm> = {
-  moderation: "moderation", reports: "reports", users: "users", violations: "violations", passwords: "passwords",
+  moderation: "moderation", reports: "reports", support: "support", users: "users", orders: "orders", violations: "violations", passwords: "passwords",
+  catalog: "catalog", broadcast: "notify",
   help: "help", promo: "promo", cms: "constructor", settings: "tariffs", stats: "stats", finance: "finance", team: "team", audit: "audit",
 };
 
@@ -51,6 +55,14 @@ export default function AdminPage() {
   }, []);
   const { services, orders } = useData();
   const pending = services.filter((s) => s.status === "pending").length + orders.filter((o) => o.status === "pending").length;
+  const [supportNew, setSupportNew] = useState(0);
+  useEffect(() => {
+    if (!profile.isAdmin) return;
+    const load = () => supabase.rpc("support_count").then(({ data }) => setSupportNew(Number(data) || 0));
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, [profile.isAdmin, tab]);
 
   if (!ready) return null;
   if (!profile.isAdmin || (staff && (!staff.role || staff.suspended)))
@@ -84,11 +96,15 @@ export default function AdminPage() {
     { value: "home", label: t("adm.tabHome") },
     { value: "moderation", label: t("adm.tabModeration"), count: pending },
     { value: "reports", label: t("adm.tabReports") },
+    { value: "support", label: t("adm.tabSupport"), count: supportNew || undefined },
     { value: "users", label: t("adm.tabUsers") },
+    { value: "orders", label: t("adm.tabOrders") },
     { value: "violations", label: t("adm.tabViolations") },
     { value: "passwords", label: t("adm.tabPasswords") },
     { value: "help", label: t("adm.tabHelp") },
     { value: "promo", label: t("adm.tabPromo") },
+    { value: "catalog", label: t("adm.tabCatalog") },
+    { value: "broadcast", label: t("adm.tabBroadcast") },
     { value: "cms", label: t("adm.tabCms") },
     { value: "settings", label: t("adm.tabSettings") },
     { value: "stats", label: t("adm.tabAnalytics") },
@@ -102,7 +118,25 @@ export default function AdminPage() {
   return (
     <AppShell header={false}>
       <BackHeader title={t("adm.title")} fallback="/profile" />
-      <Page className="max-w-3xl space-y-4 pt-4">
+      <Page className="max-w-6xl pt-4">
+       <div className="lg:flex lg:items-start lg:gap-6">
+        {/* Боковое меню на компьютере, как в макете */}
+        <nav className="hidden w-56 shrink-0 space-y-1 rounded-3xl bg-white p-2 lg:sticky lg:top-4 lg:block" aria-label={t("adm.title")}>
+          {tabs.map((x) => (
+            <button
+              key={x.value}
+              type="button"
+              onClick={() => setTab(x.value)}
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold ${
+                current === x.value ? "bg-brand text-white" : "text-ink hover:bg-brand-50"
+              }`}
+            >
+              {x.label}
+              {x.count ? <span className={`rounded-full px-1.5 text-xs ${current === x.value ? "bg-white/25" : "bg-brand-50 text-brand-dark"}`}>{x.count}</span> : null}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0 flex-1 space-y-4">
         {isOwner && (
           <div className="space-y-1.5">
             <span className="block text-sm font-semibold text-muted">{t("staff.previewAs")}</span>
@@ -125,7 +159,9 @@ export default function AdminPage() {
             {t("staff.previewNote").replace("{role}", preview === "admin" ? t("staff.admin").toLowerCase() : t("staff.moderator").toLowerCase())}
           </p>
         )}
-        <Segmented value={current} onChange={setTab} options={tabs} />
+        <div className="lg:hidden">
+          <Segmented value={current} onChange={setTab} options={tabs} />
+        </div>
         {current === "home" && <StaffHome go={(x) => setTab(x as Tab)} />}
         {current === "moderation" && <Moderation />}
         {current === "reports" && <Reports />}
@@ -140,6 +176,12 @@ export default function AdminPage() {
         {current === "finance" && <FinanceAdmin />}
         {current === "team" && <TeamAdmin />}
         {current === "audit" && <AuditLog />}
+        {current === "support" && <SupportAdmin />}
+        {current === "orders" && <OrdersAdmin />}
+        {current === "catalog" && <CatalogAdmin />}
+        {current === "broadcast" && <BroadcastAdmin />}
+        </div>
+       </div>
       </Page>
     </AppShell>
   );
@@ -368,6 +410,7 @@ function UsersTab() {
   const [q, setQ] = useState("");
   const [list, setList] = useState<AdminUser[] | null>(null);
   const [busyId, setBusyId] = useState("");
+  const [kind, setKind] = useState<"all" | "master" | "company" | "user" | "blocked">("all");
   const { can } = useStaff();
 
   const load = useCallback(async (search: string) => {
@@ -388,6 +431,7 @@ function UsersTab() {
   };
 
   const typeLabel = { user: t("deal.client"), master: t("adm.master"), company: t("adm.company") };
+  const shown = (list ?? []).filter((u) => (kind === "all" ? true : kind === "blocked" ? u.blocked : u.account_type === kind));
 
   return (
     <div className="space-y-3">
@@ -395,9 +439,20 @@ function UsersTab() {
         <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
         <input className={`${inputCls} pl-11`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("adm.searchPh")} />
       </label>
+      <Segmented
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: "all", label: t("adm.fAll"), count: list?.length },
+          { value: "master", label: t("adm.fMasters"), count: list?.filter((u) => u.account_type === "master").length },
+          { value: "company", label: t("adm.fCompanies"), count: list?.filter((u) => u.account_type === "company").length },
+          { value: "user", label: t("adm.fClients"), count: list?.filter((u) => u.account_type === "user").length },
+          { value: "blocked", label: t("adm.fBlocked"), count: list?.filter((u) => u.blocked).length },
+        ]}
+      />
       {!list && <SkeletonRows />}
-      {list?.length === 0 && <Empty icon={<Users size={40} />} text={t("deal.empty")} />}
-      {list?.map((u) => (
+      {list && shown.length === 0 && <Empty icon={<Users size={40} />} text={t("deal.empty")} />}
+      {shown.map((u) => (
         <Card key={u.id} className={`space-y-2 p-4 ${u.blocked ? "border-red-200 bg-red-50/40" : ""}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">

@@ -41,6 +41,8 @@ const icons: Record<string, LucideIcon> = {
   key: KeyRound,
 };
 
+export const ICON_NAMES = Object.keys(icons);
+
 export function CategoryIcon({ name, size = 22, className = "" }: { name: string; size?: number; className?: string }) {
   const Icon = icons[name] ?? Wrench;
   return <Icon size={size} className={className} aria-hidden="true" />;

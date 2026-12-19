@@ -4,11 +4,12 @@
 // тексты и блоки главной, баннеры, модули (вкл/выкл) и технический режим.
 // Хранятся в базе (таблица site_config), меняются без программиста.
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Wrench } from "lucide-react";
 import { supabase } from "./supabase";
-import { useI18n } from "./i18n";
+import { setTextOverrides, useI18n } from "./i18n";
+import { applyCatalogOverrides, type CatalogOverrides } from "@/data/catalog";
 import { useStore } from "./store";
 
 export interface Brand {
@@ -49,6 +50,8 @@ export interface SiteConfig {
   banners: Banner[];
   modules: Record<ModuleKey, boolean>;
   maintenance: Maintenance;
+  catalog: CatalogOverrides;
+  texts: Record<string, { ru?: string; kk?: string }>;
 }
 
 export const DEFAULT_CONFIG: SiteConfig = {
@@ -67,6 +70,8 @@ export const DEFAULT_CONFIG: SiteConfig = {
   banners: [],
   modules: { promotions: true, special_offers: true, promo_codes: true, help_center: true, category_hint: true, price_list: true },
   maintenance: { on: false, text_ru: "", text_kk: "" },
+  catalog: {},
+  texts: {},
 };
 
 interface Ctx extends SiteConfig {
@@ -96,6 +101,7 @@ export function applyBrandColor(color: string) {
 export function SiteConfigProvider({ children }: { children: ReactNode }) {
   const [cfg, setCfg] = useState<SiteConfig>(DEFAULT_CONFIG);
   const [loaded, setLoaded] = useState(false);
+  const [remount, setRemount] = useState(0);
 
   const reload = useCallback(async () => {
     const { data } = await supabase.from("site_config").select("key,value");
@@ -104,8 +110,13 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
       if (r.key === "banners") next.banners = Array.isArray(r.value) ? r.value : [];
       else if (r.key in next) (next as unknown as Record<string, unknown>)[r.key] = { ...(DEFAULT_CONFIG[r.key] as object), ...(r.value as object) };
     }
+    // каталог и тексты уведомлений из админки накладываем поверх встроенных
+    applyCatalogOverrides(next.catalog);
+    setTextOverrides(next.texts);
     setCfg(next);
     setLoaded(true);
+    // если каталог менялся — один раз перерисовываем страницу, чтобы она взяла новый каталог
+    if (Object.keys(next.catalog).length > 0) setRemount((k) => (k === 0 ? 1 : k));
   }, []);
 
   useEffect(() => {
@@ -117,7 +128,11 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
   }, [loaded, cfg.brand.color]);
 
   const feature = useCallback((k: ModuleKey) => cfg.modules[k] !== false, [cfg.modules]);
-  return <C.Provider value={{ ...cfg, loaded, feature, reload }}>{children}</C.Provider>;
+  return (
+    <C.Provider value={{ ...cfg, loaded, feature, reload }}>
+      <Fragment key={remount}>{children}</Fragment>
+    </C.Provider>
+  );
 }
 
 export const useSiteConfig = () => useContext(C);

@@ -10,17 +10,19 @@ import { useStore } from "./store";
 export type StaffRole = "owner" | "admin" | "moderator";
 export type Perm =
   | "moderation" | "reports" | "users" | "block" | "violations" | "passwords" | "help" | "promo"
-  | "tariffs" | "constructor" | "stats" | "finance" | "audit" | "team";
+  | "tariffs" | "constructor" | "stats" | "finance" | "audit" | "team"
+  | "support" | "orders" | "catalog" | "notify";
 
 export const ALL_PERMS: Perm[] = [
   "moderation", "reports", "users", "block", "violations", "passwords", "help", "promo",
   "tariffs", "constructor", "stats", "finance", "audit", "team",
+  "support", "orders", "catalog", "notify",
 ];
 
 // Права по умолчанию при назначении роли (владелец потом меняет галочками)
 export const ROLE_PRESETS: Record<Exclude<StaffRole, "owner">, Perm[]> = {
-  moderator: ["moderation", "reports", "users", "block", "violations"],
-  admin: ["moderation", "reports", "users", "block", "violations", "passwords", "help", "promo", "tariffs", "constructor", "stats", "audit"],
+  moderator: ["moderation", "reports", "users", "block", "violations", "support"],
+  admin: ["moderation", "reports", "users", "block", "violations", "support", "orders", "passwords", "help", "promo", "tariffs", "constructor", "notify", "stats", "audit"],
 };
 
 export type Staff = { role: StaffRole | null; perms: Perm[]; suspended: boolean };
