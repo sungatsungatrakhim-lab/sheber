@@ -119,7 +119,7 @@ export default function RegisterPage() {
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/[^\d ]/g, "").slice(0, 13) })}
               placeholder="700 123 45 67"
-              autoComplete="tel-national"
+              autoComplete="username"
             />
           </div>
         </Field>

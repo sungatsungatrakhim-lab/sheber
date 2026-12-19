@@ -66,7 +66,7 @@ export default function LoginPage() {
         <Field label={t("auth.phone")}>
           <div className="flex">
             <span className="flex h-12 items-center rounded-l-2xl border border-r-0 border-line bg-brand-50 px-4 font-semibold">+7</span>
-            <input className={`${inputCls} rounded-l-none`} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 13))} placeholder="700 123 45 67" autoComplete="tel-national" />
+            <input className={`${inputCls} rounded-l-none`} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 13))} placeholder="700 123 45 67" autoComplete="username" name="username" />
           </div>
         </Field>
         <Field label={t("auth.password")}>
